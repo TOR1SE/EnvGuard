@@ -226,7 +226,7 @@ windeployqt --release --no-translations C:/envguard-release/EnvGuard.exe
 | 测试 | 位置 | 运行方式 | 最近结果 |
 |------|------|----------|----------|
 | 单元测试（26 项） | `tests/tst_core.cpp` | `tst_core.exe` | 26 passed / 0 failed（`docs/test-logs/tst_core_result.txt`） |
-| 集成测试（GUI + 线程 + 假设备 + CSV） | `tests/tst_integration.cpp` | `tst_integration.exe` | 4 passed / 0 failed（`docs/test-logs/tst_integration_result.txt`） |
+| 集成测试（GUI + 线程 + 假设备 + CSV + 重启恢复 + 查询筛选） | `tests/tst_integration.cpp` | `tst_integration.exe` | 6 passed / 0 failed（`docs/test-logs/tst_integration_result.txt`） |
 | 端到端测试（39 项断言） | `tools/e2e_test.py` | `python tools/e2e_test.py --build C:/envguard-build --port 9574` | 39 / 39 通过（`docs/test-logs/e2e_test_output.txt`） |
 
 测试用例与预期/实际结果对照见 [`docs/test_plan.md`](docs/test_plan.md)。测试运行方法：

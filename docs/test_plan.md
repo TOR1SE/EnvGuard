@@ -3,7 +3,7 @@
 测试环境：Windows 11，Qt 6.11.2 MinGW 64-bit，C++17，SQLite（Qt SQL），测试数据由 `EnvSim` 或测试用假设备（原始 TCP 客户端）产生。
 
 - 单元测试：`tests/tst_core.cpp` → `docs/test-logs/tst_core_result.txt`（26 项通过）
-- 集成测试：`tests/tst_integration.cpp` → `docs/test-logs/tst_integration_result.txt`（4 项通过，内部含 13 个断言场景）
+- 集成测试：`tests/tst_integration.cpp` → `docs/test-logs/tst_integration_result.txt`（6 项通过：init + 4 个测试函数 + cleanup）
 - 端到端测试：`tools/e2e_test.py` → `docs/test-logs/e2e_test_output.txt`（39 项断言通过）
 - 运行日志：`docs/test-logs/e2e_app_runtime.log`、`docs/test-logs/e2e_test.db`
 - 界面截图：`docs/screenshots/01~12`
@@ -24,6 +24,8 @@
 | T12 | 阈值配置：策略表将“测试Z”温度上限定为 17.0℃（低于下限 16℃+1℃）；再改为 30.0℃ | 模型 `setData` 编辑单元格 | 17.0 被拒绝（`editRejected` 发出，模型仍为 28.0，数据库不变）；30.0 保存成功并写入 thresholds 表 | 通过。集成测试步骤 7；引擎测试 `updateThreshold` 非法/合法各一次；截图 04 |
 | T13 | CSV 导出：导出环境采样、控制记录、告警记录 | 引擎 `exportTelemetryCsv/exportCommandsCsv/exportAlarmsCsv` | 文件带 UTF-8 BOM；表头正确；数值格式正确；含逗号/引号的 JSON 参数按 CSV 规则加引号转义；行数与数据一致 | 通过。集成测试 `csvExportAndValidation`（3 个文件逐项断言） |
 | T14 | 自动调节总开关关闭 | 关闭开关→检查持久化 | `settings.auto_master = 0`；界面开关同步；停止自动下发命令，手动控制解除锁定 | 通过。集成测试步骤 7 末尾；逻辑见 `Engine::setAutoMaster` |
+| T15 | 重启恢复：上次运行遗留 1 条未恢复告警与 1 条 `pending` 指令，修改过客厅温度上限 29.5℃ | 关闭引擎后用同一数据库重新 `initialize` | 遗留告警归档为 resolved（message 含“启动时归档”），unresolved 数=0；挂起指令置为 timeout（含“服务重启”）；修改后的阈值保留 | 通过。集成测试 `restartRecovery` |
+| T16 | 历史查询与筛选：客厅 3 条 + 主卧 2 条遥测、3 条指令、1 条告警 | 按房间/起始时间/级别/分页/limit 查询并导出过滤 CSV | 结果数量与排序（时间倒序）、分页总数、级别过滤、确认后状态、指令来源过滤、过滤导出 1 条均正确 | 通过。集成测试 `queryAndFilter` |
 
 ## 补充单元测试（`tst_core`，26 项）
 

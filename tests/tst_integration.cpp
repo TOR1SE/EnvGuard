@@ -80,6 +80,26 @@ QVariant dbScalar(const QString &dbPath, const QString &sql, const QVariantList 
     return rows.first().constBegin().value();
 }
 
+bool dbExec(const QString &dbPath, const QString &sql, const QVariantList &binds = {})
+{
+    const QString conn = QStringLiteral("tst_rw_%1").arg(++g_connSeq);
+    bool ok = false;
+    {
+        QSqlDatabase db = QSqlDatabase::addDatabase(QStringLiteral("QSQLITE"), conn);
+        db.setDatabaseName(dbPath);
+        if (db.open()) {
+            QSqlQuery q(db);
+            q.prepare(sql);
+            for (const QVariant &b : binds)
+                q.addBindValue(b);
+            ok = q.exec();
+            db.close();
+        }
+    }
+    QSqlDatabase::removeDatabase(conn);
+    return ok;
+}
+
 void registerTypes()
 {
     qRegisterMetaType<ActuatorState>("ActuatorState");
@@ -238,6 +258,8 @@ private slots:
     void initTestCase();
     void guiWorkflow();
     void csvExportAndValidation();
+    void restartRecovery();
+    void queryAndFilter();
     void cleanupTestCase();
 
 private:
@@ -576,6 +598,204 @@ void TestIntegration::csvExportAndValidation()
     QCOMPARE(dbScalar(dbPath, QStringLiteral("SELECT temp_high FROM thresholds WHERE room='客厅'")).toDouble(), 29.0);
 
     eng.shutdown();
+}
+
+void TestIntegration::restartRecovery()
+{
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const QString dbPath = dir.filePath(QStringLiteral("restart.db"));
+    const qint64 base = 1797995000000LL;
+    {
+        Engine e1;
+        QSignalSpy initSpy(&e1, &Engine::initialized);
+        e1.initialize(dbPath);
+        QVERIFY(initSpy.first().at(0).toBool());
+
+        TelemetrySample hot;
+        hot.deviceId = QStringLiteral("env-r-01");
+        hot.room = QStringLiteral("客厅");
+        hot.seq = 1;
+        hot.ts = base;
+        hot.receivedMs = base;
+        hot.temperature = 30.2;
+        hot.humidity = 55.0;
+        hot.light = 400.0;
+        hot.co2 = 700.0;
+        e1.ingestTelemetry(hot);
+
+        ThresholdRow th;
+        th.room = QStringLiteral("客厅");
+        th.tempHigh = 29.5;
+        e1.updateThreshold(th);
+
+        QCOMPARE(dbScalar(dbPath, QStringLiteral("SELECT COUNT(*) FROM alarms WHERE status='active'")).toInt(), 1);
+        QCOMPARE(dbScalar(dbPath, QStringLiteral("SELECT temp_high FROM thresholds WHERE room='客厅'")).toDouble(), 29.5);
+        e1.shutdown();
+    }
+    // 模拟上次运行异常退出遗留的挂起指令
+    QVERIFY(dbExec(dbPath,
+                   QStringLiteral("INSERT INTO commands(ts, room, device_id, cmd, params, source, reason, status, message, "
+                                  "latency_ms) VALUES(?,?,?,?,?,?,?,?,?,?)"),
+                   {base, QStringLiteral("客厅"), QStringLiteral("env-r-01"), QStringLiteral("set_fan"),
+                    QStringLiteral("{\"level\":2}"), QStringLiteral("auto"), QStringLiteral("遗留指令"),
+                    QStringLiteral("pending"), QString(), -1}));
+    {
+        Engine e2;
+        QSignalSpy initSpy(&e2, &Engine::initialized);
+        e2.initialize(dbPath);
+        QVERIFY(initSpy.first().at(0).toBool());
+        // 上次遗留的未恢复告警应归档为 resolved，不再计入未恢复数量
+        QCOMPARE(dbScalar(dbPath, QStringLiteral("SELECT COUNT(*) FROM alarms WHERE status IN ('active','acked')")).toInt(), 0);
+        QCOMPARE(dbScalar(dbPath, QStringLiteral("SELECT status FROM alarms ORDER BY id LIMIT 1")).toString(),
+                 QStringLiteral("resolved"));
+        QVERIFY(dbScalar(dbPath, QStringLiteral("SELECT message FROM alarms ORDER BY id LIMIT 1")).toString().contains(
+            QStringLiteral("启动时归档")));
+        // 遗留的挂起指令应标记为 timeout
+        QCOMPARE(dbScalar(dbPath, QStringLiteral("SELECT status FROM commands WHERE cmd='set_fan'")).toString(),
+                 QStringLiteral("timeout"));
+        QVERIFY(dbScalar(dbPath, QStringLiteral("SELECT message FROM commands WHERE cmd='set_fan'")).toString().contains(
+            QStringLiteral("服务重启")));
+        // 阈值修改在重启后保留
+        QCOMPARE(dbScalar(dbPath, QStringLiteral("SELECT temp_high FROM thresholds WHERE room='客厅'")).toDouble(), 29.5);
+        e2.shutdown();
+    }
+}
+
+void TestIntegration::queryAndFilter()
+{
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const QString dbPath = dir.filePath(QStringLiteral("query.db"));
+    const qint64 base = 1797996000000LL;
+
+    Engine e;
+    QSignalSpy teleSpy(&e, &Engine::telemetryLoaded);
+    QSignalSpy alarmSpy(&e, &Engine::alarmsLoaded);
+    QSignalSpy cmdSpy(&e, &Engine::commandsLoaded);
+    e.initialize(dbPath);
+    QCOMPARE(teleSpy.count(), 0);
+
+    auto mk = [](const QString &id, const QString &room, qint64 ts, double temp) {
+        TelemetrySample s;
+        s.deviceId = id;
+        s.room = room;
+        s.seq = 1;
+        s.ts = ts;
+        s.receivedMs = ts;
+        s.temperature = temp;
+        s.humidity = 55.0;
+        s.light = 400.0;
+        s.co2 = 600.0;
+        return s;
+    };
+    e.ingestTelemetry(mk(QStringLiteral("env-q-01"), QStringLiteral("客厅"), base + 1000, 25.0));
+    e.ingestTelemetry(mk(QStringLiteral("env-q-01"), QStringLiteral("客厅"), base + 2000, 25.5));
+    e.ingestTelemetry(mk(QStringLiteral("env-q-01"), QStringLiteral("客厅"), base + 3000, 29.8)); // 触发温度告警
+    e.ingestTelemetry(mk(QStringLiteral("env-q-02"), QStringLiteral("主卧"), base + 1500, 24.0));
+    e.ingestTelemetry(mk(QStringLiteral("env-q-02"), QStringLiteral("主卧"), base + 2500, 24.5));
+
+    auto addCmd = [&](const QString &room, const QString &source, const QString &status, qint64 ts) {
+        CommandResult r;
+        r.ts = ts;
+        r.ackedTs = status == QLatin1String("ok") ? ts + 40 : 0;
+        r.room = room;
+        r.deviceId = room == QLatin1String("客厅") ? QStringLiteral("env-q-01") : QStringLiteral("env-q-02");
+        r.cmd = QStringLiteral("set_fan");
+        r.params = QJsonObject{{QStringLiteral("level"), 2}};
+        r.source = source;
+        r.reason = QStringLiteral("测试原因");
+        r.status = status;
+        r.message = status == QLatin1String("ok") ? QStringLiteral("风扇已设为 2 档") : QStringLiteral("执行失败");
+        r.latencyMs = status == QLatin1String("ok") ? 40 : -1;
+        e.recordCommandResult(r);
+    };
+    addCmd(QStringLiteral("客厅"), QStringLiteral("manual"), QStringLiteral("ok"), base + 1000);
+    addCmd(QStringLiteral("客厅"), QStringLiteral("auto"), QStringLiteral("failed"), base + 2000);
+    addCmd(QStringLiteral("主卧"), QStringLiteral("auto"), QStringLiteral("ok"), base + 2500);
+
+    // ---- 遥测查询：按房间与起始时间过滤 ----
+    e.queryTelemetry(QStringLiteral("客厅"), base + 1500, 10);
+    QCOMPARE(teleSpy.count(), 1);
+    {
+        const auto rows = teleSpy.last().at(0).value<QVector<TelemetryRow>>();
+        QCOMPARE(rows.size(), 2);
+        QCOMPARE(teleSpy.last().at(1).toInt(), 2);
+        QCOMPARE(rows.first().temperature, 29.8);
+        QVERIFY(rows.first().ts > rows.last().ts);
+    }
+    // ---- 全房间分页：limit=2，总数 5，时间倒序 ----
+    e.queryTelemetry(QString(), 0, 2);
+    {
+        const auto rows = teleSpy.last().at(0).value<QVector<TelemetryRow>>();
+        QCOMPARE(rows.size(), 2);
+        QCOMPARE(teleSpy.last().at(1).toInt(), 5);
+        QCOMPARE(rows.first().room, QStringLiteral("客厅")); // 最新一条为 base+3000 的客厅数据
+        QCOMPARE(rows.first().temperature, 29.8);
+        QCOMPARE(rows.last().room, QStringLiteral("主卧"));
+    }
+    e.queryTelemetry(QStringLiteral("主卧"), 0, 10);
+    {
+        const auto rows = teleSpy.last().at(0).value<QVector<TelemetryRow>>();
+        QCOMPARE(rows.size(), 2);
+        QCOMPARE(teleSpy.last().at(1).toInt(), 2);
+        QCOMPARE(rows.last().room, QStringLiteral("主卧"));
+    }
+
+    // ---- 告警筛选与确认 ----
+    e.queryAlarms(1, QString(), 0);
+    QCOMPARE(alarmSpy.count(), 1);
+    const auto activeRows = alarmSpy.last().at(0).value<QVector<AlarmRow>>();
+    QCOMPARE(activeRows.size(), 1);
+    const qint64 alarmId = activeRows.first().id;
+    e.queryAlarms(4, QString(), 0);
+    QCOMPARE(alarmSpy.last().at(0).value<QVector<AlarmRow>>().size(), 0);
+    e.queryAlarms(0, QStringLiteral("主卧"), 0);
+    QCOMPARE(alarmSpy.last().at(0).value<QVector<AlarmRow>>().size(), 0);
+    e.queryAlarms(0, QStringLiteral("客厅"), 1); // 警告级别过滤
+    QCOMPARE(alarmSpy.last().at(0).value<QVector<AlarmRow>>().size(), 1);
+    e.queryAlarms(0, QStringLiteral("客厅"), 2); // 严重级别过滤：29.8℃ 尚未达到 28+3℃
+    QCOMPARE(alarmSpy.last().at(0).value<QVector<AlarmRow>>().size(), 0);
+
+    e.ackAlarm(alarmId);
+    e.queryAlarms(3, QString(), 0); // 已确认
+    QCOMPARE(alarmSpy.last().at(0).value<QVector<AlarmRow>>().size(), 1);
+    QCOMPARE(alarmSpy.last().at(0).value<QVector<AlarmRow>>().first().status, QStringLiteral("acked"));
+    e.queryAlarms(1, QString(), 0); // 活动告警（未恢复，含已确认）
+    QCOMPARE(alarmSpy.last().at(0).value<QVector<AlarmRow>>().size(), 1);
+
+    // ---- 指令查询与过滤 ----
+    e.queryCommands(QString(), 0, 10);
+    QCOMPARE(cmdSpy.count(), 1);
+    {
+        const auto rows = cmdSpy.last().at(0).value<QVector<CommandRow>>();
+        QCOMPARE(rows.size(), 3);
+        QCOMPARE(cmdSpy.last().at(1).toInt(), 3);
+        QCOMPARE(rows.first().room, QStringLiteral("主卧"));
+        QCOMPARE(rows.last().source, QStringLiteral("manual"));
+        QCOMPARE(rows.at(1).status, QStringLiteral("failed"));
+    }
+    e.queryCommands(QStringLiteral("客厅"), base + 1500, 10);
+    {
+        const auto rows = cmdSpy.last().at(0).value<QVector<CommandRow>>();
+        QCOMPARE(rows.size(), 1);
+        QCOMPARE(cmdSpy.last().at(1).toInt(), 1);
+        QCOMPARE(rows.first().source, QStringLiteral("auto"));
+    }
+
+    // ---- 带时间过滤的 CSV 导出 ----
+    QSignalSpy exportSpy(&e, &Engine::exportFinished);
+    const QString csv = dir.filePath(QStringLiteral("filtered.csv"));
+    e.exportTelemetryCsv(QStringLiteral("客厅"), base + 2500, csv);
+    QCOMPARE(exportSpy.last().at(1).toBool(), true);
+    QCOMPARE(exportSpy.last().at(3).toInt(), 1);
+    QFile f(csv);
+    QVERIFY(f.open(QIODevice::ReadOnly));
+    const QString text = QString::fromUtf8(f.readAll());
+    f.close();
+    QVERIFY(text.contains(QStringLiteral("29.8")));
+
+    e.shutdown();
 }
 
 QTEST_MAIN(TestIntegration)
