@@ -30,15 +30,15 @@ QString directionText(const QString &dir)
 QString typeText(const QString &type)
 {
     if (type == QLatin1String("hello"))
-        return QStringLiteral("注册 hello");
+        return QStringLiteral("注册");
     if (type == QLatin1String("telemetry"))
         return QStringLiteral("遥测");
     if (type == QLatin1String("heartbeat"))
         return QStringLiteral("心跳");
     if (type == QLatin1String("ack"))
-        return QStringLiteral("应答 ack");
+        return QStringLiteral("应答");
     if (type == QLatin1String("command"))
-        return QStringLiteral("指令 command");
+        return QStringLiteral("指令");
     if (type == QLatin1String("error"))
         return QStringLiteral("错误");
     if (type == QLatin1String("timeout"))

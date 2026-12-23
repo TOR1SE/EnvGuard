@@ -130,9 +130,13 @@ RoomPage::RoomPage(DeviceManager *dm, const DataCache *cache, QWidget *parent)
     ctrlHead->addWidget(makeLabel(QStringLiteral("设备控制"), QStringLiteral("cardTitle"), ctrlCard));
     ctrlHead->addWidget(makeLabel(QStringLiteral("指令下发 → 设备应答 → 状态回传"), QStringLiteral("cardSub"), ctrlCard));
     ctrlHead->addStretch(1);
-    m_lockHint = makeLabel(QStringLiteral("自动调节中，手动控制已锁定"), QStringLiteral("modeTag"), ctrlCard);
-    m_lockHint->setProperty("state", QStringLiteral("locked"));
     ctrlLay->addLayout(ctrlHead);
+
+    m_lockHint = makeLabel(QStringLiteral("自动调节中：手动控制已锁定，由策略引擎按阈值自动下发命令"), QString(), ctrlCard);
+    m_lockHint->setStyleSheet(QStringLiteral("background-color:#FFF4E5; color:#B45309; border-radius:8px; "
+                                             "padding:6px 10px; font-size:12px; font-weight:600;"));
+    m_lockHint->setVisible(false);
+    ctrlLay->addWidget(m_lockHint);
 
     // 风扇
     auto *fanRow = new QHBoxLayout;
@@ -218,7 +222,7 @@ RoomPage::RoomPage(DeviceManager *dm, const DataCache *cache, QWidget *parent)
     auto *chartHead = new QHBoxLayout;
     chartHead->setSpacing(6);
     chartHead->addWidget(makeLabel(QStringLiteral("实时趋势"), QStringLiteral("cardTitle"), chartCard));
-    m_chartSub = makeLabel(QStringLiteral("温度 · 近 3 分钟"), QStringLiteral("cardSub"), chartCard);
+    m_chartSub = makeLabel(QStringLiteral("温度 · 近 1 分钟"), QStringLiteral("cardSub"), chartCard);
     chartHead->addWidget(m_chartSub);
     chartHead->addStretch(1);
     m_metricGroup = new QButtonGroup(this);
@@ -241,7 +245,7 @@ RoomPage::RoomPage(DeviceManager *dm, const DataCache *cache, QWidget *parent)
     m_chart = new MetricChart(chartCard);
     chartLay->addWidget(m_chart, 1);
     auto *chartFoot = new QHBoxLayout;
-    chartFoot->addWidget(makeLabel(QStringLiteral("每 1.2 秒上报一次 · 采样点来自设备模拟器 · 红色虚线为当前阈值"),
+    chartFoot->addWidget(makeLabel(QStringLiteral("近 1 分钟 · 每 1.2 秒采样一次 · 红色虚线为当前指标阈值（温度上限 / 湿度下限 / 光照下限 / CO₂ 上限）"),
                                    QStringLiteral("mutedLabel"), chartCard));
     chartFoot->addStretch(1);
     chartLay->addLayout(chartFoot);
@@ -294,7 +298,7 @@ double RoomPage::thresholdValue(const QString &metric) const
     if (metric == QLatin1String("temperature"))
         return th->tempHigh;
     if (metric == QLatin1String("humidity"))
-        return th->humHigh;
+        return th->humLow;
     if (metric == QLatin1String("light"))
         return th->lightLow;
     if (metric == QLatin1String("co2"))
@@ -567,7 +571,7 @@ void RoomPage::setChartMetric(const QString &metric)
             m_metricBtns[i]->setChecked(true);
     }
     const QString name = Theme::metricTitle(metric);
-    m_chartSub->setText(QStringLiteral("%1 · 近 3 分钟").arg(name));
+    m_chartSub->setText(QStringLiteral("%1 · 近 1 分钟").arg(name));
     m_chart->setMetric(metric);
     m_chart->setThreshold(thresholdValue(metric));
     updateChart(true);

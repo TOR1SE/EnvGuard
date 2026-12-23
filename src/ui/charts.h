@@ -47,7 +47,7 @@ private:
     QValueAxis *m_axisY = nullptr;
     QVector<QPointF> m_points;
     double m_thresholdValue = 0.0;
-    qint64 m_windowMs = 180000;
+    qint64 m_windowMs = 60000;
 };
 
 // 多房间温度对比折线图（首页用）
@@ -65,5 +65,5 @@ private:
     QDateTimeAxis *m_axisX = nullptr;
     QValueAxis *m_axisY = nullptr;
     QHash<QString, QLineSeries *> m_series;
-    qint64 m_windowMs = 180000;
+    qint64 m_windowMs = 90000;
 };

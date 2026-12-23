@@ -95,7 +95,15 @@ MainWindow::MainWindow(const QString &dbPath, quint16 port, QWidget *parent)
     onClockTick();
 }
 
-MainWindow::~MainWindow() = default;
+MainWindow::~MainWindow()
+{
+    // 析构时兜底关闭工作线程（正常路径已在 closeEvent 中完成）
+    if (m_engine && m_engineThread && m_engineThread->isRunning()) {
+        QMetaObject::invokeMethod(m_engine, "shutdown", Qt::BlockingQueuedConnection);
+        m_engineThread->quit();
+        m_engineThread->wait(3000);
+    }
+}
 
 bool MainWindow::serverListening() const
 {
@@ -420,6 +428,9 @@ void MainWindow::showToast(const QString &text, bool error, bool success)
 {
     if (!m_toast)
         return;
+    // 截图/录屏取证时可关闭浮层提示，避免遮挡界面
+    if (qEnvironmentVariableIsSet("ENVGUARD_SILENT_TOAST"))
+        return;
     QString t = text;
     if (t.size() > 84)
         t = t.left(83) + QStringLiteral("…");
@@ -441,6 +452,7 @@ void MainWindow::resizeEvent(QResizeEvent *event)
 
 void MainWindow::closeEvent(QCloseEvent *event)
 {
+    qInfo().noquote() << QStringLiteral("[网关] 主窗口关闭，正在停止数据引擎并释放端口");
     if (m_engine && m_engineThread && m_engineThread->isRunning()) {
         QMetaObject::invokeMethod(m_engine, "shutdown", Qt::BlockingQueuedConnection);
         m_engineThread->quit();
@@ -523,7 +535,7 @@ void MainWindow::onEngineInitialized(bool ok, const QString &message)
         return;
     }
     m_engineReady = true;
-    m_sideDb->setText(QStringLiteral("SQLite 已就绪 · WAL"));
+    m_sideDb->setText(QStringLiteral("SQLite 已就绪"));
     qInfo().noquote() << QStringLiteral("[数据库] 已就绪：%1").arg(message);
     QMetaObject::invokeMethod(m_engine, "queryThresholds", Qt::QueuedConnection);
 }

@@ -298,6 +298,18 @@ MultiRoomChart::MultiRoomChart(QWidget *parent)
     lay->setContentsMargins(0, 0, 0, 0);
     lay->addWidget(m_view);
 
+    // 预先按固定顺序创建各房间曲线，保证图例顺序稳定
+    const QStringList preferred{QStringLiteral("客厅"), QStringLiteral("主卧"), QStringLiteral("书房"), QStringLiteral("厨房")};
+    for (const QString &room : preferred) {
+        auto *series = new QLineSeries;
+        series->setName(room);
+        series->setPen(QPen(Theme::roomColor(room), 2.2));
+        m_chart->addSeries(series);
+        series->attachAxis(m_axisX);
+        series->attachAxis(m_axisY);
+        m_series.insert(room, series);
+    }
+
     const qint64 now = QDateTime::currentMSecsSinceEpoch();
     m_axisX->setRange(QDateTime::fromMSecsSinceEpoch(now - m_windowMs), QDateTime::fromMSecsSinceEpoch(now));
 }

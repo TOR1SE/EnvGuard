@@ -3,6 +3,7 @@
 #include "core/protocol.h"
 
 #include <QDateTime>
+#include <QDebug>
 #include <QHostAddress>
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -392,6 +393,8 @@ void DeviceManager::handleTelemetry(Connection *conn, const QJsonObject &obj, co
         logFrame(QStringLiteral("up"), deviceId, room, QStringLiteral("telemetry"),
                  QStringLiteral("重复报文 seq=%1（<= 已接收序号 %2），已忽略").arg(seq).arg(m_lastSeq.value(deviceId)),
                  raw, true);
+        qWarning().noquote() << QStringLiteral("[协议] %1 重复遥测 seq=%2（<= 已接收序号 %3），已忽略")
+                                    .arg(room).arg(seq).arg(m_lastSeq.value(deviceId));
         emit notice(QStringLiteral("%1 收到重复遥测 seq=%2，已忽略").arg(room).arg(seq), false);
         return;
     }
@@ -445,6 +448,7 @@ void DeviceManager::handleHeartbeat(Connection *conn, const QJsonObject &obj, co
     if (m_lastSeq.value(deviceId, 0) >= seq) {
         logFrame(QStringLiteral("up"), deviceId, roomOf(deviceId), QStringLiteral("heartbeat"),
                  QStringLiteral("重复心跳 seq=%1，已忽略").arg(seq), raw, true);
+        qWarning().noquote() << QStringLiteral("[协议] %1 重复心跳 seq=%2，已忽略").arg(roomOf(deviceId)).arg(seq);
         return;
     }
     m_lastSeq.insert(deviceId, seq);

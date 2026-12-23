@@ -79,7 +79,7 @@ OverviewPage::OverviewPage(DeviceManager *dm, const DataCache *cache, QWidget *p
     chartLay->setSpacing(2);
     auto *chartHead = new QHBoxLayout;
     chartHead->addWidget(makeLabel(QStringLiteral("多房间温度对比"), QStringLiteral("cardTitle"), chartCard));
-    chartHead->addWidget(makeLabel(QStringLiteral("近 3 分钟 · 单位 ℃"), QStringLiteral("cardSub"), chartCard));
+    chartHead->addWidget(makeLabel(QStringLiteral("近 90 秒 · 单位 ℃"), QStringLiteral("cardSub"), chartCard));
     chartHead->addStretch(1);
     chartLay->addLayout(chartHead);
     m_compare = new MultiRoomChart(chartCard);
