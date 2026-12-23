@@ -45,6 +45,33 @@ add_library(enviro_ui_base STATIC
 target_include_directories(enviro_ui_base PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
 target_link_libraries(enviro_ui_base PUBLIC enviro_core Qt6::Widgets Qt6::Charts)
 
+# ---------------------------------------------------------------------------
+# Qt 桌面客户端
+# ---------------------------------------------------------------------------
+set(PAGES_SOURCES
+    src/ui/overviewpage.h
+    src/ui/overviewpage.cpp
+    src/ui/roompage.h
+    src/ui/roompage.cpp
+    src/ui/strategypage.h
+    src/ui/strategypage.cpp
+    src/ui/alarmpage.h
+    src/ui/alarmpage.cpp
+    src/ui/historypage.h
+    src/ui/historypage.cpp
+    src/ui/commpage.h
+    src/ui/commpage.cpp
+    src/ui/mainwindow.h
+    src/ui/mainwindow.cpp
+)
+
+add_executable(EnvGuard WIN32
+    src/main.cpp
+    ${PAGES_SOURCES}
+    resources/resources.qrc
+)
+target_link_libraries(EnvGuard PRIVATE enviro_app enviro_ui_base Qt6::Widgets Qt6::Network Qt6::Sql Qt6::Charts)
+
 enable_testing()
 add_executable(tst_core tests/tst_core.cpp)
 target_link_libraries(tst_core PRIVATE enviro_core Qt6::Test)

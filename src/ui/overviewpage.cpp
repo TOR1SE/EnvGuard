@@ -158,11 +158,8 @@ void OverviewPage::selectGaugeRoom(const QString &room)
 
 void OverviewPage::onTelemetry(const TelemetrySample &sample)
 {
-    if (!m_cards.contains(sample.room)) {
+    if (!m_cards.contains(sample.room))
         ensureRoom(sample.room);
-        if (auto *card = m_cards.value(sample.room))
-            m_grid->addWidget(card, (m_cards.size() - 1) / 4, (m_cards.size() - 1) % 4);
-    }
     updateKpis();
     updateGauges();
     updateCompare();

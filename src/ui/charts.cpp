@@ -107,17 +107,17 @@ MetricChart::MetricChart(QWidget *parent)
 
     m_line = new QLineSeries;
     m_area = new QAreaSeries(m_line);
-    m_area->attachAxis(m_axisX);
-    m_area->attachAxis(m_axisY);
     m_area->setPointLabelsVisible(false);
     m_chart->addSeries(m_area);
+    m_area->attachAxis(m_axisX);
+    m_area->attachAxis(m_axisY);
 
     m_thresholdSeries = new QLineSeries;
     m_thresholdSeries->setPen(QPen(QColor(0xEF, 0x44, 0x44, 150), 1.4, Qt::DashLine));
-    m_thresholdSeries->attachAxis(m_axisX);
-    m_thresholdSeries->attachAxis(m_axisY);
     m_thresholdSeries->setVisible(false);
     m_chart->addSeries(m_thresholdSeries);
+    m_thresholdSeries->attachAxis(m_axisX);
+    m_thresholdSeries->attachAxis(m_axisY);
 
     m_view = new QChartView(m_chart, this);
     m_view->setRenderHint(QPainter::Antialiasing, true);
