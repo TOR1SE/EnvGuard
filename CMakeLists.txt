@@ -33,6 +33,18 @@ add_library(enviro_app STATIC
 )
 target_link_libraries(enviro_app PUBLIC enviro_core Qt6::Network Qt6::Sql)
 
+add_library(enviro_ui_base STATIC
+    src/ui/theme.h
+    src/ui/theme.cpp
+    src/ui/datacache.h
+    src/ui/widgets.h
+    src/ui/widgets.cpp
+    src/ui/charts.h
+    src/ui/charts.cpp
+)
+target_include_directories(enviro_ui_base PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
+target_link_libraries(enviro_ui_base PUBLIC enviro_core Qt6::Widgets Qt6::Charts)
+
 enable_testing()
 add_executable(tst_core tests/tst_core.cpp)
 target_link_libraries(tst_core PRIVATE enviro_core Qt6::Test)
