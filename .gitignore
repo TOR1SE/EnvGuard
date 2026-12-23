@@ -1,0 +1,20 @@
+# 构建产物与本地数据
+build*/
+release*/
+out/
+CMakeLists.txt.user*
+*.user
+*.autosave
+
+# 运行时生成
+data/
+logs/
+*.db
+*.db-wal
+*.db-shm
+
+# 其它
+.DS_Store
+Thumbs.db
+__pycache__/
+*.pyc
