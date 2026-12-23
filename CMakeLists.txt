@@ -28,6 +28,16 @@ target_link_libraries(tst_core PRIVATE enviro_core Qt6::Test)
 add_test(NAME tst_core COMMAND tst_core)
 
 # ---------------------------------------------------------------------------
+# 独立设备模拟器（控制台程序，通过 TCP 向客户端上报模拟数据并响应命令）
+# ---------------------------------------------------------------------------
+add_executable(EnvSim
+    simulator/main.cpp
+    simulator/simdevice.h
+    simulator/simdevice.cpp
+)
+target_link_libraries(EnvSim PRIVATE enviro_core Qt6::Network)
+
+# ---------------------------------------------------------------------------
 # 构建目录含中文时 AUTOMOC 无法创建 moc 文件：把 autogen 输出改到 ASCII 临时目录
 # （Qt Creator 在中文路径下默认会生成含中文的 build-xxx 目录）
 # ---------------------------------------------------------------------------
@@ -47,3 +57,4 @@ function(fix_autogen_dir target)
     endif()
 endfunction()
 fix_autogen_dir(tst_core)
+fix_autogen_dir(EnvSim)
