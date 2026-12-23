@@ -22,6 +22,17 @@ add_library(enviro_core STATIC
 target_include_directories(enviro_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
 target_link_libraries(enviro_core PUBLIC Qt6::Core)
 
+# ---------------------------------------------------------------------------
+# 应用核心：数据引擎（工作线程）+ 通信管理（不依赖界面，便于复用与测试）
+# ---------------------------------------------------------------------------
+add_library(enviro_app STATIC
+    src/data/engine.h
+    src/data/engine.cpp
+    src/net/devicemanager.h
+    src/net/devicemanager.cpp
+)
+target_link_libraries(enviro_app PUBLIC enviro_core Qt6::Network Qt6::Sql)
+
 enable_testing()
 add_executable(tst_core tests/tst_core.cpp)
 target_link_libraries(tst_core PRIVATE enviro_core Qt6::Test)

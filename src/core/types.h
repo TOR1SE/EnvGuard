@@ -88,6 +88,7 @@ struct CommandRow {
     QString cmd;
     QString paramsJson;
     QString source;    // manual / auto
+    QString reason;    // 自动策略触发原因 / 手动操作
     QString status;    // pending / ok / failed / timeout
     QString message;
     int latencyMs = -1;
