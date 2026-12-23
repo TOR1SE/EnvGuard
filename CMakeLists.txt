@@ -72,10 +72,30 @@ add_executable(EnvGuard WIN32
 )
 target_link_libraries(EnvGuard PRIVATE enviro_app enviro_ui_base Qt6::Widgets Qt6::Network Qt6::Sql Qt6::Charts)
 
+# 可选：截图取证驱动（开发/报告用，不参与默认构建）
+option(ENVGUARD_BUILD_CAPTURE "Build scripted screenshot capture tool" OFF)
+if(ENVGUARD_BUILD_CAPTURE)
+    add_executable(EnvGuardCapture
+        tools/capture_main.cpp
+        ${PAGES_SOURCES}
+        resources/resources.qrc
+    )
+    target_link_libraries(EnvGuardCapture PRIVATE enviro_app enviro_ui_base Qt6::Widgets Qt6::Network Qt6::Sql Qt6::Charts)
+endif()
+
 enable_testing()
 add_executable(tst_core tests/tst_core.cpp)
 target_link_libraries(tst_core PRIVATE enviro_core Qt6::Test)
 add_test(NAME tst_core COMMAND tst_core)
+
+# 集成测试：真实 MainWindow + 工作线程引擎 + TCP 假设备 + 界面交互
+add_executable(tst_integration
+    tests/tst_integration.cpp
+    ${PAGES_SOURCES}
+    resources/resources.qrc
+)
+target_link_libraries(tst_integration PRIVATE enviro_app enviro_ui_base Qt6::Widgets Qt6::Network Qt6::Sql Qt6::Charts Qt6::Test)
+add_test(NAME tst_integration COMMAND tst_integration)
 
 # ---------------------------------------------------------------------------
 # 独立设备模拟器（控制台程序，通过 TCP 向客户端上报模拟数据并响应命令）
@@ -108,3 +128,8 @@ function(fix_autogen_dir target)
 endfunction()
 fix_autogen_dir(tst_core)
 fix_autogen_dir(EnvSim)
+fix_autogen_dir(EnvGuard)
+fix_autogen_dir(tst_integration)
+if(TARGET EnvGuardCapture)
+    fix_autogen_dir(EnvGuardCapture)
+endif()

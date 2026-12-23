@@ -1,0 +1,60 @@
+[setup] 应用已启动，端口 9574 数据库 C:\envguard-build\e2e_run_110038\e2e.db
+
+=== T01 设备注册与首条遥测 ===
+  [PASS] T01.1 hello 注册后日志出现设备上线
+  [PASS] T01.2 遥测写入 telemetry 表 | rows=1
+  [PASS] T01.3 字段解析正确（温度/湿度/光照/CO2/房间） | T=25.0 H=55.0 L=400.0 C=600.0 room=测试A
+  [PASS] T01.4 新房间自动初始化默认阈值 | {'room': '测试A', 'temp_high': 28.0, 'temp_low': 16.0, 'hum_high': 80.0, 'hum_low': 40.0, 'light_low': 200.0, 'co2_high': 1000.0, 'auto_enabled': 1}
+  [PASS] T01.5 舒适数据不产生告警 | alarms=0
+  [PASS] T01.6 舒适数据不触发自动命令 | cmds=0
+  [PASS] T01.7 devices 表记录设备与房间
+
+=== T02 异常报文处理 ===
+  [PASS] T02.1 非法 JSON 返回 error 报文 | {'code': 'BAD_MESSAGE', 'device_id': 'env-t01', 'message': '报文解析失败：JSON 解析失败（偏移 2）：unterminated object', 'type': 'error'}
+  [PASS] T02.1b 日志记录解析失败
+  [PASS] T02.2 缺少 humidity 字段被拒绝 | {'code': 'BAD_MESSAGE', 'device_id': 'env-t01', 'message': '遥测字段 humidity 缺失或不是数字', 'type': 'error'}
+  [PASS] T02.3 湿度=150 越界被拒绝 | {'code': 'BAD_MESSAGE', 'device_id': 'env-t01', 'message': '遥测字段 humidity=150.0 超出合理范围 [0, 100]', 'type': 'error'}
+  [PASS] T02.4 异常报文均未入库
+  [PASS] T02.5 异常后连接仍可正常上报
+
+=== T03 重复报文与未匹配应答 ===
+  [PASS] T03.1 重复序号遥测被忽略（不写入且不触发告警） | 2->2
+  [PASS] T03.1b 日志记录重复报文
+  [PASS] T03.1c 重复报文未产生温度告警
+  [PASS] T03.2 未匹配的 ack 被忽略且不崩溃
+  [PASS] T03.3 未匹配 ack 之后连接仍可用
+
+=== T04 未注册连接被拒绝 ===
+  [PASS] T04.1 未 hello 的遥测被拒绝并返回 error | {'code': 'BAD_MESSAGE', 'device_id': 'env-unreg', 'message': '设备未注册（未发送 hello），报文已拒绝', 'type': 'error'}
+  [PASS] T04.2 未注册设备数据未入库
+
+=== T05 自动调节闭环（温度→风扇） ===
+  [PASS] T05.1 温度 29.5℃ 触发自动命令 set_fan | {'cmd': 'set_fan', 'device_id': 'env-t01', 'params': {'level': 2}, 'seq': 101, 'ts': 1797994842126, 'type': 'command'}
+  [PASS] T05.2 自动命令参数为 2 档且目标设备正确 | {'level': 2}
+  [PASS] T05.3 温度超限产生未恢复告警 | {'id': 1, 'ts': 1797994842117, 'room': '测试A', 'device_id': 'env-t01', 'metric': 'temperature', 'kind': 'high', 'level': 'warning', 'value': 29.5, 'threshold': 28.0, 'message': '温度 29.5℃ 超过上限 28.0℃', 'status': 'active', 'acked_at': 0, 'resolved_at': 0}
+  [PASS] T05.4 ack 后指令记录为成功并写入耗时/来源 | status=ok latency=44 reason=温度 29.5℃ 达到上限 28.0℃，开启风扇 2 档
+  [PASS] T05.5 温度回落到 27.4℃（回差线内）告警自动恢复
+  [PASS] T05.6 回差带内不重复下发命令
+  [PASS] T05.7 温度 27.1℃ 触发自动关闭风扇 | {'cmd': 'set_fan', 'device_id': 'env-t01', 'params': {'level': 0}, 'seq': 102, 'ts': 1797994844528, 'type': 'command'}
+  [PASS] T05.8 关闭风扇指令执行成功并入库 | [<sqlite3.Row object at 0x0000017BE865BC10>]
+
+=== T07 命令应答超时 ===
+  [PASS] T07.1 测试B 收到自动命令（不回复 ack） | {'cmd': 'set_fan', 'device_id': 'env-t02', 'params': {'level': 2}, 'seq': 103, 'ts': 1797994844953, 'type': 'command'}
+  [PASS] T07.2 约 3 秒后记录为应答超时 | waited=3.06s
+  [PASS] T07.3 超时记录字段完整（source=auto, latency=-1, 消息含 3000ms） | {'id': 3, 'ts': 1797994844953, 'acked_ts': 0, 'room': '测试B', 'device_id': 'env-t02', 'cmd': 'set_fan', 'params': '{"level":2}', 'source': 'auto', 'reason': '温度 29.6℃ 达到上限 28.0℃，开启风扇 2 档', 'status': 'timeout', 'message': '设备未在 3000 ms 内应答（seq=103）', 'latency_ms': -1}
+
+=== T08 断线离线与重连（序号重置） ===
+  [PASS] T08.1 测试C 正常上报
+  [PASS] T08.2 连接断开后判定离线并写日志
+  [PASS] T08.3 同一设备重连后重新注册上线
+  [PASS] T08.3b 重连日志包含新会话
+  [PASS] T08.4 重连后序号从 1 重新开始仍被接收（去重状态已重置） | rows=2
+
+=== T09 静默设备心跳超时（看门狗） ===
+  [PASS] T09.1 测试D 上报成功
+  [PASS] T09.2 约 6.5~8.5 秒无报文后判定心跳超时离线 | waited=6.67s
+  [PASS] T09.3 恢复上报后重新上线
+
+================ 汇总 ================
+通过 39 / 39
+运行目录: C:\envguard-build\e2e_run_110038
