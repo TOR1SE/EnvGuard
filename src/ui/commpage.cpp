@@ -212,14 +212,16 @@ CommFilterProxy::CommFilterProxy(QObject *parent)
 
 void CommFilterProxy::setDirectionFilter(const QString &dir)
 {
+    beginFilterChange();
     m_dir = dir;
-    invalidateFilter();
+    endFilterChange();
 }
 
 void CommFilterProxy::setTypeFilter(const QString &type)
 {
+    beginFilterChange();
     m_type = type;
-    invalidateFilter();
+    endFilterChange();
 }
 
 bool CommFilterProxy::filterAcceptsRow(int sourceRow, const QModelIndex &sourceParent) const
