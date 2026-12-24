@@ -1,4 +1,6 @@
-# EnvGuard 室内环境管家 — 室内环境检测与智能调节系统
+# EnvGuard 室内环境管家 — 室内环境监测与智能调节系统
+
+- GitHub 仓库：https://github.com/TOR1SE/EnvGuard
 
 2026 秋季学期《Qt 应用程序开发》课程设计（选题：室内环境监测与智能调节）
 
@@ -70,7 +72,7 @@ EnvGuard 是一个面向家庭/宿舍多房间场景的室内环境监测与智�
 
 ```
 EnvGuard/
-├── CMakeLists.txt              # 构建脚本（EnvironGuard / EnvSim / tst_core / tst_integration，可选截图驱动）
+├── CMakeLists.txt              # 构建脚本（EnvGuard / EnvSim / tst_core / tst_integration，可选截图驱动）
 ├── README.md
 ├── src/
 │   ├── main.cpp                # 程序入口：参数解析、文件日志、元类型注册、主题
@@ -102,8 +104,12 @@ EnvGuard/
 │   └── tst_integration.cpp     # Qt Test 集成测试（真实 MainWindow + 工作线程 + 假设备）
 ├── tools/
 │   ├── e2e_test.py             # 端到端测试脚本（Python 标准库，39 项断言）
-│   ├── capture_main.cpp        # 截图驱动（可选目标 EnvGuardCapture，不参与默认构建）
-│   └── capture_shots.py        # 一键截图脚本（启动驱动 + 模拟器）
+│   ├── capture_main.cpp        # 截图/演示录制驱动（可选目标 EnvGuardCapture，不参与默认构建）
+│   ├── capture_shots.py        # 一键截图脚本（启动驱动 + 模拟器）
+│   ├── record_demo.py          # 演示录制：按 4.6 分钟时间表操作界面并抓取帧序列
+│   ├── make_video.py           # 字幕叠加 + 中文语音合成 + ffmpeg 合成演示视频
+│   ├── package_release.py      # 一键 windeployqt 部署并压缩提交材料
+│   └── report/                 # 报告图表素材与 Word 报告生成脚本
 ├── resources/
 │   ├── resources.qrc
 │   ├── style/app.qss           # 浅色主题样式表
@@ -149,9 +155,11 @@ EnvGuard/
 - Qt 6.11.2（MinGW 64-bit，含 Qt Charts / Qt SQL / Qt Network / Qt Test 模块）
 - MinGW 13.1、CMake ≥ 3.21、Ninja
 - 本机路径：Qt 安装于 `D:/Qt`（工具链 `D:/Qt/Tools/CMake_64`、`D:/Qt/Tools/Ninja`、`D:/Qt/Tools/mingw1310_64`）
+- 可选 Python 辅助脚本依赖（仅测试/截图/报告/视频脚本使用，C++ 程序编译运行不需要）：`matplotlib`、`Pillow`、`numpy`、`pywin32`、`imageio-ffmpeg`、`python-docx`
 
 ### 5.2 Qt Creator（推荐）
 
+0. 克隆仓库：`git clone https://github.com/TOR1SE/EnvGuard.git`（仓库包含完整 `src/` 源码与资源文件；若本地构建目录含中文，见下方说明）；
 1. 打开 `EnvGuard/CMakeLists.txt`，选择 Kit：**Qt 6.11.2 MinGW 64-bit**；
 2. 构建目标 `EnvGuard`（桌面客户端）与 `EnvSim`（模拟器）；
 3. 运行 `EnvGuard` 后，在 Qt Creator 的“运行”里切换到 `EnvSim` 再运行一次即可看到数据接入。
@@ -194,11 +202,11 @@ EnvSim.exe   --port 9530 --period 1200 --heartbeat 3000 --devices living,bedroom
 ### 5.5 发布版打包
 
 ```bash
-windeployqt --release --no-translations C:/envguard-release/EnvGuard.exe
-# 将 EnvGuard.exe、EnvSim.exe、Qt 运行库（windeployqt 输出）、data/ 等一起打包
+# 前置：在 C:/envguard-release-build 完成 Release 构建（含 EnvGuard.exe 与 EnvSim.exe）
+python tools/package_release.py
 ```
 
-发布目录结构见 `交付说明`（最终提交包中的 `可执行程序/` 目录已包含运行所需 DLL，可在未安装 Qt 的 Windows 10/11 上直接双击运行：先开 `EnvGuard.exe`，再开 `EnvSim.exe`）。
+脚本自动执行 windeployqt、生成运行说明并压缩到 `交付材料/`（运行数据库 `data/` 与日志 `logs/` 由程序首次启动时自动生成，不随发行包预置）。发行包中的 `可执行程序/` 已包含运行所需 DLL，可在未安装 Qt 的 Windows 10/11 上直接双击运行：先开 `EnvGuard.exe`，再开 `EnvSim.exe`。
 
 ---
 
@@ -245,4 +253,4 @@ python "C:/Users/86177/Desktop/QT大项目/EnvGuard/tools/e2e_test.py" --build C
 - 当前为软件模拟路线，未连接真实 ESP32；真实设备只需按 `docs/protocol.md` 实现同名 JSON 报文即可接入（服务端不区分模拟器与真实设备）。
 - 自动调节仅控制风扇、灯光（补光）、加湿器；湿度过高只告警不自动除湿（无除湿执行器），光照只自动补光不自动关灯（避免自然光叠加导致频繁开关）。
 - 每个房间当前对应一台节点（`device_id → room` 一对一）；多节点同房间与能耗统计为后续扩展方向。
-- 演示视频、课程设计报告与最终压缩包位于工程外的 `交付材料/` 目录（见提交包说明）。
+- 课程设计报告、演示视频、可执行程序与最终压缩包位于工程外的 `交付材料/` 目录（由 `tools/package_release.py` 打包；报告由 `tools/report/build_report.py` 按学校模板生成，演示视频由 `tools/record_demo.py` + `tools/make_video.py` 生成）。

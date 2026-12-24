@@ -6,7 +6,7 @@
 
 1. **选题与目标**：题库第 2 题“室内环境监测与智能调节”。多房间（客厅/主卧/书房/厨房）温湿度、光照、CO₂ 监测；阈值配置；风扇/灯光/加湿器控制与反馈；告警、自动策略、历史与日志。
 2. **技术选型**：Qt 6.11.2 Widgets + Qt Network（QTcpServer/QTcpSocket）+ Qt SQL（SQLite/WAL）+ Qt Charts + QThread 工作线程 + QTimer；无第三方库。
-3. **演示主线**：先启动 `EnvGuard.exe`，再启动 `EnvSim.exe` → 4 个节点上线 → 客厅/书房温度超限自动开风扇 2 档 → 回落到 27.2℃ 以下自动关闭 → 主卧自动补光 80%、加湿器在 40%~45% 回差带启停 → 厨房约 40 秒后 CO₂ 升高触发告警。
+3. **演示主线**：先启动 `EnvGuard.exe`，再启动 `EnvSim.exe` → 4 个节点上线 → 客厅/书房温度 ≥28℃ 自动开风扇 2 档 → 温度 ≤27.2℃（上限−0.8℃）自动关风扇（告警在 27.5℃ 以下先行恢复） → 主卧自动补光 80%、加湿器在 40%~45% 回差带启停 → 厨房约 35~40 秒后 CO₂ 升高触发告警。
 4. **亮点**：
    - 通信链路完整：hello 注册、字段/范围校验、seq 去重、ack 匹配、3 秒超时、断线/心跳超时离线、断线重连；
    - 规则可单测：`RuleEngine` 纯逻辑，26 项单元测试覆盖回差、升级、冷却与策略；
@@ -28,7 +28,9 @@
 | 阈值修改怎么保证合法并生效？ | `ThresholdModel::setData` 校验数字并用 `Protocol::validateThresholds` 检查取值范围与 `low < high`（如温度下限至少比上限低 1℃），非法时 `emit editRejected` 并返回 false，不改模型也不写库；合法则发 `thresholdEdited` → 主线程 `onThresholdEdited` → 队列调用 `Engine::updateThreshold` 写库、更新缓存、重置自动冷却并广播 `thresholdsLoaded`。 |
 | 界面里哪些地方用了 Model/View？ | `ThresholdModel`（可编辑 + Delegate SpinBox）、`AlarmModel`、`TelemetryModel`、`CommandsModel`、`CommLogModel` + `CommFilterProxy`（方向/类型筛选）；徽章用 `BadgeDelegate` 自绘。 |
 | 数据怎么持久化？重启后遗留状态怎么处理？ | `Engine::initialize` 建六张表（devices/telemetry/thresholds/alarms/commands/settings），WAL 模式。启动时把上次未恢复告警归档为 `resolved`（消息追加“启动时归档”）、`pending` 指令置 `timeout`（服务重启），阈值与总开关保留；集成测试 `restartRecovery` 验证。 |
-| 怎么证明不是界面里直接写随机数？ | 所有数值来自 EnvSim 经 TCP 上报；通信日志页显示原始 JSON，`docs/test-logs/capture_runtime.log` 与截图 08 可见 command seq=119 → ack ref_seq=119；数据库 telemetry/commands 表可核对；E2E 用独立假设备脚本驱动真实客户端。 |
+| 怎么证明不是界面里直接写随机数？ | 所有数值来自 EnvSim 经 TCP 上报；通信日志页显示原始 JSON，截图 `08_comm_log_command.png` 可见 command seq=119 → ack ref_seq=119，文件日志 `docs/test-logs/e2e_app_runtime.log` 记录异常/告警/命令收发；数据库 telemetry/commands 表可核对；E2E 用独立假设备脚本驱动真实客户端。 |
+| 告警恢复与自动关风扇的回差为什么数值不一样？ | 两者目的不同：告警恢复（如温度上限 28℃ 降到 27.5℃ 以下恢复）为了消除告警抖动；风扇关断设在 ≤27.2℃（上限−0.8℃）为了让执行器多工作一会儿把温度压稳，避免刚恢复告警又立即触发下一轮降温。 |
+| GitHub 仓库地址？ | https://github.com/TOR1SE/EnvGuard （公开仓库，含完整提交历史；源码 zip 同时保留 `.git` 目录） |
 | 如果老师现场要求“加一个设备字段/加一种命令”怎么做？ | 见第 3 节现场修改练习。 |
 
 ## 3. 现场小修改练习（答辩常考）

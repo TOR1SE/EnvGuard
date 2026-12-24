@@ -16,8 +16,9 @@ import subprocess
 import sys
 import zipfile
 from pathlib import Path
+import time
 
-ROOT = Path(__file__).resolve().parents[2]          # EnvGuard
+ROOT = Path(__file__).resolve().parents[1]          # EnvGuard
 WORK = ROOT.parent                                  # QT大项目
 OUT = WORK / "交付材料"
 PREFIX = "2024414300214-林苗苗-室内环境监测与智能调节"
@@ -26,7 +27,7 @@ STAGE = Path(r"C:\envguard-pkg")
 QT_BIN = r"D:\Qt\6.11.2\mingw_64\bin"
 MINGW_BIN = r"D:\Qt\Tools\mingw1310_64\bin"
 
-RUN_TXT = """EnvGuard 室内环境管家 —— 室内环境检测与智能调节系统（Release 版）
+RUN_TXT = """EnvGuard 室内环境管家 —— 室内环境监测与智能调节系统（Release 版）
 ====================================================================
 运行环境：Windows 10 / 11 64 位（无需安装 Qt 或其它运行库）
 
@@ -50,9 +51,9 @@ RUN_TXT = """EnvGuard 室内环境管家 —— 室内环境检测与智能调�
 """
 
 
-def run(cmd, cwd=None):
+def run(cmd, cwd=None, env=None):
     print("[run]", " ".join(str(c) for c in cmd))
-    subprocess.run(cmd, cwd=cwd, check=True)
+    subprocess.run(cmd, cwd=cwd, env=env, check=True)
 
 
 def zip_dir(zf, src_dir, arc_root, skip_parts=()):
@@ -69,26 +70,17 @@ def zip_dir(zf, src_dir, arc_root, skip_parts=()):
 
 
 def make_exe_package():
-    if STAGE.exists():
-        shutil.rmtree(STAGE, ignore_errors=True)
     STAGE.mkdir(parents=True, exist_ok=True)
     for exe in ("EnvGuard.exe", "EnvSim.exe"):
         shutil.copy2(BUILD_DIR / exe, STAGE / exe)
     env = os.environ.copy()
     env["PATH"] = f"{QT_BIN};{MINGW_BIN};" + env.get("PATH", "")
-    run(["windeployqt", "--release", "--no-translations", "--compiler-runtime", str(STAGE / "EnvGuard.exe")], env=env)
+    run([str(Path(QT_BIN) / "windeployqt.exe"), "--release", "--no-translations", "--compiler-runtime", str(STAGE / "EnvGuard.exe")], env=env)
     (STAGE / "运行说明.txt").write_text(RUN_TXT, encoding="utf-8")
-    # 清理运行时测试数据（若存在）
-    rt = STAGE / "runtime_test"
-    if rt.exists():
-        shutil.rmtree(rt, ignore_errors=True)
     dest = OUT / "可执行程序"
-    if dest.exists():
-        shutil.rmtree(dest, ignore_errors=True)
-    shutil.copytree(STAGE, dest)
+    dest.mkdir(parents=True, exist_ok=True)
+    shutil.copytree(STAGE, dest, dirs_exist_ok=True)
     zip_path = OUT / f"{PREFIX}-可执行程序.zip"
-    if zip_path.exists():
-        zip_path.unlink()
     with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED, compresslevel=6) as zf:
         zip_dir(zf, dest, "可执行程序")
     print("exe package:", dest, zip_path, f"{zip_path.stat().st_size/1024/1024:.1f} MB")
@@ -96,11 +88,22 @@ def make_exe_package():
 
 def make_source_zip():
     zip_path = OUT / f"{PREFIX}-源代码.zip"
-    if zip_path.exists():
-        zip_path.unlink()
     skip = {"build", "build-envguard", "release", "out", ".qtc_clangd"}
+    # 保留完整 .git 历史与全部源码（含 src/data）；剔除测试临时数据库与生成的报告 docx 副本
     with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED, compresslevel=6) as zf:
-        zip_dir(zf, ROOT, "EnvGuard", skip_parts=skip)
+        for p in sorted(ROOT.rglob("*")):
+            if p.is_dir():
+                continue
+            rel = p.relative_to(ROOT)
+            if any(part in skip for part in rel.parts):
+                continue
+            if "__pycache__" in rel.parts or rel.name.endswith((".pyc", ".pyo")):
+                continue
+            if rel.parts[0] == "docs" and len(rel.parts) >= 2 and rel.parts[1] == "report":
+                continue
+            if rel.name.endswith((".db", ".db-wal", ".db-shm")):
+                continue
+            zf.write(p, str(Path("EnvGuard") / rel))
     print("source zip:", zip_path, f"{zip_path.stat().st_size/1024/1024:.1f} MB")
 
 
@@ -111,10 +114,9 @@ def make_final_zip():
         OUT / f"{PREFIX}-可执行程序.zip",
         OUT / f"{PREFIX}-演示视频.mp4",
         OUT / "答辩速查与演示说明.md",
+        OUT / "演示视频解说词.md",
     ]
     zip_path = OUT / f"{PREFIX}-提交材料.zip"
-    if zip_path.exists():
-        zip_path.unlink()
     with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED, compresslevel=6) as zf:
         for it in items:
             if it.exists():
