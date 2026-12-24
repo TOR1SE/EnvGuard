@@ -17,6 +17,8 @@ from docx.enum.text import WD_ALIGN_PARAGRAPH
 from docx.oxml import OxmlElement
 from docx.oxml.ns import qn
 from docx.shared import Cm, Pt, RGBColor
+from docx.enum.style import WD_STYLE_TYPE
+from docx.text.paragraph import Paragraph
 
 ROOT = Path(__file__).resolve().parents[2]              # EnvGuard
 WORK = ROOT.parent                                      # QT大项目
@@ -26,6 +28,7 @@ ASSETS = ROOT / "docs" / "report_assets"
 REPORT_NAME = "2024414300214-林苗苗-室内环境监测与智能调节-课程设计报告.docx"
 OUT_DIR = WORK / "交付材料"
 OUT_DOCS = ROOT / "docs" / "report"
+GITHUB_URL = "https://github.com/TOR1SE/EnvGuard"
 
 LEFT = WD_ALIGN_PARAGRAPH.LEFT
 CENTER = WD_ALIGN_PARAGRAPH.CENTER
@@ -79,7 +82,7 @@ def add_caption(anchor, text, space_before=2, space_after=8):
     pf.space_before = Pt(space_before)
     pf.space_after = Pt(space_after)
     pf.line_spacing = 1.15
-    set_run(p.add_run(), text, size=8.6, font="宋体", color="475569")
+    set_run(p.add_run(), text, size=9, font="宋体", color="000000")
     return p
 
 
@@ -95,7 +98,7 @@ def add_figure(anchor, path, caption, width_cm=15.4):
     add_caption(anchor, caption, 0, 8)
 
 
-def add_code_block(anchor, lines, size=8.0, title=None, title_color="2563EB"):
+def add_code_block(anchor, lines, size=8.0, title=None, title_color="000000"):
     p = anchor.insert_paragraph_before()
     pf = p.paragraph_format
     pf.left_indent = Cm(0.35)
@@ -108,7 +111,7 @@ def add_code_block(anchor, lines, size=8.0, title=None, title_color="2563EB"):
     shd = OxmlElement("w:shd")
     shd.set(qn("w:val"), "clear")
     shd.set(qn("w:color"), "auto")
-    shd.set(qn("w:fill"), "F5F7FA")
+    shd.set(qn("w:fill"), "FFFFFF")
     pPr.append(shd)
     pbdr = OxmlElement("w:pBdr")
     for side in ("top", "left", "bottom", "right"):
@@ -116,7 +119,7 @@ def add_code_block(anchor, lines, size=8.0, title=None, title_color="2563EB"):
         e.set(qn("w:val"), "single")
         e.set(qn("w:sz"), "4")
         e.set(qn("w:space"), "4")
-        e.set(qn("w:color"), "D9E2EF")
+        e.set(qn("w:color"), "000000")
         pbdr.append(e)
     pPr.append(pbdr)
     if title:
@@ -124,7 +127,7 @@ def add_code_block(anchor, lines, size=8.0, title=None, title_color="2563EB"):
         set_run(r, size=size, bold=True, font="Consolas", east_asia="宋体", color=title_color)
     for i, line in enumerate(lines):
         r = p.add_run(line)
-        set_run(r, size=size, font="Consolas", east_asia="宋体", color="334155")
+        set_run(r, size=size, font="Consolas", east_asia="宋体", color="000000")
         if i < len(lines) - 1:
             r.add_break()
     return p
@@ -171,12 +174,29 @@ def style_table(table, widths_cm, center_cols=None):
         for j, cell in enumerate(row.cells):
             if j < len(widths_cm):
                 cell.width = Cm(widths_cm[j])
-    # 表头行加底色并加粗
-    for cell in table.rows[0].cells:
-        shade_cell(cell, "EAF1FB")
-        for p in cell.paragraphs:
-            for r in p.runs:
-                r.bold = True
+    # 黑白网格边框，表头白底加粗（不使用任何蓝色底纹）
+    tblPr = table._tbl.tblPr
+    for old in tblPr.findall(qn("w:tblBorders")):
+        tblPr.remove(old)
+    borders = OxmlElement("w:tblBorders")
+    for edge in ("top", "left", "bottom", "right", "insideH", "insideV"):
+        e = OxmlElement("w:%s" % edge)
+        e.set(qn("w:val"), "single")
+        e.set(qn("w:sz"), "4")
+        e.set(qn("w:space"), "0")
+        e.set(qn("w:color"), "000000")
+        borders.append(e)
+    tblPr.append(borders)
+    for row in table.rows:
+        trPr_r = row._tr.get_or_add_trPr()
+        if trPr_r.find(qn("w:cantSplit")) is None:
+            trPr_r.append(OxmlElement("w:cantSplit"))
+        for j, cell in enumerate(row.cells):
+            shade_cell(cell, "FFFFFF")
+            if row is table.rows[0]:
+                for p in cell.paragraphs:
+                    for r in p.runs:
+                        r.bold = True
     # 表头跨页重复
     trPr = table.rows[0]._tr.get_or_add_trPr()
     th = OxmlElement("w:tblHeader")
@@ -202,6 +222,28 @@ def add_table_before(doc, anchor, rows, widths_cm, caption=None, size=8.3, first
     sp.paragraph_format.line_spacing = 1.0
     set_run(sp.add_run(), "", size=4)
     return table
+
+
+def caption_before_table(doc, table, caption):
+    p = doc.add_paragraph()
+    table._tbl.addprevious(p._p)
+    pf = p.paragraph_format
+    pf.space_before = Pt(5)
+    pf.space_after = Pt(3)
+    pf.line_spacing = 1.0
+    pf.keep_with_next = True
+    pf.first_line_indent = Pt(0)
+    p.alignment = CENTER
+    set_run(p.add_run(), caption, size=9.5, bold=True, font="宋体", color="000000")
+
+
+def git_short_hash(keyword):
+    try:
+        out = subprocess.check_output(["git", "log", "--format=%h", "-1", "--fixed-strings", "--grep=" + keyword],
+                                      cwd=str(ROOT)).decode().strip()
+        return out or "见 git log"
+    except Exception:
+        return "见 git log"
 
 
 def compact_headings(doc):
@@ -276,17 +318,15 @@ def build():
         3: "24 级软件工程（卓越计划）2 班",
         4: "2024414300214",
         5: "林苗苗",
-        6: "",
+        6: "刘文果",
         7: "软件模拟：独立 TCP 设备模拟器 EnvSim（4 个房间节点，JSON 报文）；未连接真实 ESP32、传感器与摄像头",
-        8: "2026 年 12 月 23 日",
+        8: "2026 年 12 月 24 日",
     }
     for r, val in cover.items():
         fill_cell(t_cover.cell(r, 0), t_cover.cell(r, 0).text.strip(), bold=True, size=10.5, align=CENTER)
         fill_cell(t_cover.cell(r, 1), val, size=10.5, align=LEFT)
     style_table(t_cover, [3.8, 12.2])
-    # 表头
-    shade_cell(t_cover.cell(0, 0), "EAF1FB")
-    shade_cell(t_cover.cell(0, 1), "EAF1FB")
+    # 表头保持白底黑框（黑白版）
 
     # 删除模板“报告填写说明”
     for prefix in ["（本模板中的提示文字为填写说明", "报告填写说明", "• 本报告篇幅不作为单独评分依据", "• 不写长篇背景介绍",
@@ -330,7 +370,7 @@ def build():
 
     # ---- 1.2 ----
     a2 = find_para(doc, "列出系统主要功能、输入数据")
-    add_para(a2, "系统功能按“输入数据—处理过程—输出结果”梳理如表 1 所示，其中标注“拓展”的多房间对比、告警规则与自动调节策略"
+    add_para(a2, "系统功能按“输入数据—处理过程—输出结果”梳理如表 1-1 所示，其中标注“拓展”的多房间对比、告警规则与自动调节策略"
                  "对应题库第 2 题的拓展要求，其余为必做功能。")
     remove_para(a2)
     hint2 = find_para(doc, "【建议用功能清单、需求表或一张用例图说明核心需求")
@@ -342,10 +382,10 @@ def build():
         ["手动控制与反馈", "按钮/开关操作 → 下发 command → 设备 ack/超时 → 指令入库并在界面显示执行结果与往返耗时", "必做"],
         ["告警与回差规则", "遥测 + 阈值 → 越限判定、回差防抖、等级升级 → alarms 记录、页面提示、确认与 CSV 导出", "必做/拓展"],
         ["自动调节策略", "遥测 + 执行器状态 → 温度→风扇、光照→补光、湿度→加湿 → 自动命令（冷却 2 秒）并跟踪应答", "拓展"],
-        ["历史数据与导出", "房间/时间筛选 → SQL 分页查询 → 环境采样与控制记录表格；CSV 导出（UTF-8 BOM）", "必做"],
+        ["历史数据与导出", "房间/时间筛选 → SQL 条件查询（LIMIT 限量返回） → 环境采样与控制记录表格；CSV 导出（UTF-8 BOM）", "必做"],
         ["通信日志", "全部上下行报文与系统事件 → 环形缓存、方向/类型筛选、暂停 → 表格与格式化原文查看", "必做"],
         ["异常处理", "非法报文、重复报文、参数错误、应答超时、断线/心跳超时、重连 → 拒绝/忽略/失败记录/离线提示", "必做"],
-    ], widths_cm=[2.8, 10.8, 2.4], caption="表1 系统功能需求与边界", size=8.3, first_col_bold=True, center_cols=(2,))
+    ], widths_cm=[2.8, 10.8, 2.4], caption="表1-1 系统功能需求与边界", size=8.3, first_col_bold=True, center_cols=(2,))
     remove_para(hint2)
 
     # ---- 1.3 ----
@@ -355,9 +395,10 @@ def build():
         ["数据来源", "模拟器 EnvSim：客厅、主卧、书房、厨房 4 个虚拟节点（物理模型 + 厨房 CO₂ 场景脚本）；测试另用 TCP 假设备注入异常报文"],
         ["Qt版本与编译器", "Qt 6.11.2（MinGW 64-bit，含 Widgets / Network / Sql / Charts / Test 模块）；GCC 13.1.0（MinGW 13.1）；CMake 3.30 + Ninja"],
         ["C++标准与操作系统", "C++17；Windows 11"],
-        ["第三方库/工具", "无第三方库；辅助工具：Git 2.54、Python 3.13（端到端测试、截图与报告素材脚本）、windeployqt"],
+        ["第三方库/工具", "C++ 程序无第三方库；辅助工具：Git 2.54、CMake/Ninja、windeployqt、Python 3.13（测试与报告脚本，第三方包仅开发脚本使用，见 README）"],
     ]
     fill_existing_table(t_env, env_rows, [3.6, 12.4], size=8.5, first_col_bold=True)
+    caption_before_table(doc, t_env, "表1-2 开发环境与数据来源")
     a3 = find_para(doc, "说明采用软件模拟还是选用真实设备")
     add_para(a3, "模拟器 EnvSim 为独立控制台程序（不依赖客户端进程），每个房间节点使用一个 QTcpSocket 连接客户端 9527 端口，"
                  "先发送 hello 注册，再每 1.2 秒上报 telemetry、每 3 秒发送 heartbeat；收到 command 后校验参数、延迟 70~110 ms 应用执行器状态并回复 ack；"
@@ -371,9 +412,9 @@ def build():
     a4 = find_para(doc, "按需求分析、架构设计、界面开发")
     remove_para(a4)
     hint4 = find_para(doc, "【在此插入开发计划甘特图")
-    add_figure(hint4, ASSETS / "gantt.png", "图1 开发计划与实际进度甘特图（计划 12-18～12-23 分阶段推进，实际集中在 12-23 完成）", 14.2)
+    add_figure(hint4, ASSETS / "gantt.png", "图1-1 开发计划与实际进度甘特图（计划 12-18～12-23 分阶段推进，实际集中在 12-23 完成）", 12.4)
     add_para(hint4, "计划按“需求分析 → 架构与协议设计 → 核心库与模拟器 → 数据引擎与通信管理 → 界面与图表 → 测试与缺陷修复 → 打包与文档”"
-                    "分阶段推进；实际受课程安排影响，编码、测试、截图、打包与文档集中在 12 月 23 日完成，进度较计划滞后，但全部交付物按期完成。",
+                    "分阶段推进，见图 1-1；实际受课程安排影响，编码、测试、截图、打包与文档集中在 12 月 23 日完成，进度较计划滞后，但全部交付物按期完成。",
              space_after=6)
     remove_para(hint4)
 
@@ -382,10 +423,10 @@ def build():
     a21 = find_para(doc, "提供系统总体架构图")
     add_para(a21, "系统由设备层（EnvSim 模拟器或可选 ESP32 节点）、Qt 客户端与数据存储三部分组成。Qt 客户端内部按线程与职责分为两层："
                   "主线程负责界面显示、用户交互与异步网络收发（DeviceManager），工作线程 envguard-engine 独占 SQLite 连接并运行规则引擎（Engine / RuleEngine）。"
-                  "总体架构与数据流如图 2 所示。")
+                  "总体架构与数据流如图 2-1 所示。")
     remove_para(a21)
     hint21 = find_para(doc, "【优先用一张图合并总体架构与数据流")
-    add_figure(hint21, ASSETS / "architecture.png", "图2 系统总体架构与数据流（① 设备上报 → ② 拆包校验 → ③ 入库与规则评估 → ④ 自动策略建议 → ⑤ 命令下发/应答 → ⑥ 界面刷新）", 15.0)
+    add_figure(hint21, ASSETS / "architecture.png", "图2-1 系统总体架构与数据流（① 设备上报 → ② 拆包校验 → ③ 入库与规则评估 → ④ 自动策略建议 → ⑤ 命令下发/应答 → ⑥ 界面刷新）", 13.4)
     add_para(hint21, "一次完整的数据流：① 设备经 TCP 上报 hello / telemetry / heartbeat / ack；② DeviceManager 按行拆包，校验公共字段、遥测范围与 seq，"
                      "重复序号忽略，并更新在线/执行器状态与通信日志；③ 遥测经队列信号送入 Engine，写入 telemetry 表并由 RuleEngine 评估告警（回差 + 等级升级）；"
                      "④ 开启自动调节时 RuleEngine 给出命令建议（如温度 ≥ 上限开风扇 2 档）；⑤ DeviceManager 分配序号下发 command 并启动 3 秒超时定时器，"
@@ -396,17 +437,20 @@ def build():
     # ---- 2.2 ----
     mod_rows = [
         ["模块名称", "主要职责", "输入与输出", "关键类/函数及技术"],
-        ["设备/通信接入层", "监听 TCP 端口、按行拆包；解析并校验 JSON 报文；hello 注册绑定、seq 去重；命令编号下发、ack 匹配、3 秒超时、断线清理；1 秒看门狗判定心跳离线",
+        ["通信接入层（主线程）", "监听 TCP 端口、按行拆包；解析并校验 JSON 报文；hello 注册绑定、seq 去重；命令编号下发、ack 匹配、3 秒超时、断线清理；1 秒看门狗判定心跳离线",
          "输入：TCP 字节流、待发命令；输出：遥测样本、设备状态/在线变化、指令结果、日志帧", "DeviceManager（QTcpServer、QTcpSocket、QTimer）；Protocol::parseLine / applyCommand / build*"],
-        ["设备/数据接入层（模拟器）", "模拟 4 个房间节点（客厅/主卧/书房/厨房）：环境物理演化、执行器状态、命令执行与延迟应答、周期遥测与心跳、断线自动重连",
+        ["设备模拟层（独立进程）", "模拟 4 个房间节点（客厅/主卧/书房/厨房）：环境物理演化、执行器状态、命令执行与延迟应答、周期遥测与心跳、断线自动重连",
          "输入：command 报文、命令行参数；输出：hello / telemetry / heartbeat / ack 报文", "EnvSim：SimDevice（stepPhysics、handleCommand、QTimer 周期上报、QTcpSocket）"],
-        ["业务逻辑层（主线程界面 + 规则）", "六页面展示与交互；阈值编辑校验；告警评估与自动调节策略；模型/代理组织表格；Qt Charts 曲线与自绘仪表；状态反馈与 Toast",
-         "输入：遥测样本、告警事件、查询结果、用户操作；输出：界面刷新、阈值保存请求、手动/自动命令", "OverviewPage、RoomPage、StrategyPage、AlarmPage、HistoryPage、CommPage、MainWindow；RuleEngine（evaluateAlarms、evaluateAuto）；各 Model + BadgeDelegate"],
-        ["后台任务/数据处理层", "工作线程内独占 SQLite 连接：遥测入库、指令结果记录、告警增改、阈值保存、告警确认、历史/告警查询、三类 CSV 导出；启动时归档上次遗留状态",
-         "输入：队列信号（遥测、指令结果、查询/导出请求）；输出：持久化记录、*Loaded 查询结果信号、导出完成信号", "Engine（工作对象 moveToThread；ingestTelemetry、recordCommandResult、queryTelemetry/Commands/Alarms、export*Csv）；Qt SQL（QSQLITE，WAL）"],
-        ["后台任务/视觉处理层", "不适用：项目未涉及摄像头或视觉识别，无图像处理任务", "—", "—"],
+        ["业务逻辑层（规则与协调）", "告警阈值判定、回差防抖与等级升级；自动调节命令建议与冷却；主窗口页面导航、信号路由与跨模块联动",
+         "输入：遥测样本、阈值与自动开关；输出：告警变化事件、自动命令建议、界面状态更新", "RuleEngine（evaluateAlarms、evaluateAuto）；MainWindow（buildConnections、onMasterToggleRequested）"],
+        ["后台任务/数据处理层（工作线程）", "工作线程内独占 SQLite 连接：遥测入库、指令结果记录、告警增改、阈值保存、告警确认、历史/告警查询、三类 CSV 导出；启动时归档遗留状态",
+         "输入：队列信号（遥测、指令结果、查询/导出请求）；输出：持久化记录、*Loaded 查询结果信号、导出完成信号", "Engine（moveToThread；ingestTelemetry、recordCommandResult、queryTelemetry/Commands/Alarms、export*Csv）；Qt SQL（QSQLITE，WAL）"],
+        ["界面表示层（主线程）", "六页面展示与交互；可编辑阈值表与代理模型；徽章委托；自绘仪表/开关/卡片与 Qt Charts 曲线；Toast 与指令反馈条",
+         "输入：DataCache、各模型数据与查询结果信号；输出：表格/曲线/仪表刷新与用户操作信号", "OverviewPage、RoomPage、StrategyPage、AlarmPage、HistoryPage、CommPage；各 Model + CommFilterProxy + BadgeDelegate；QPainter / Qt Charts"],
     ]
     fill_existing_table(t_mod, mod_rows, [2.7, 4.7, 4.2, 4.4], size=7.9, first_col_bold=True)
+    caption_before_table(doc, t_mod, "表2-1 模块划分与职责")
+    add_para(find_para(doc, "2.3 数据模型与持久化设计"), "说明：本项目不涉及摄像头与视觉处理，模板中的“后台任务/视觉处理层”一行按实际架构替换为“界面表示层”，使界面层、业务规则层、通信接入层与数据层职责分离（各层仅通过信号槽传递值语义结构体）。", space_before=2, size=9.5, line=1.1, space_after=4)
 
     # ---- 2.3 ----
     db_rows = [
@@ -417,14 +461,16 @@ def build():
         ["alarms", "id(PK), ts, room, device_id, metric, kind, level, value, threshold, message, status, acked_at, resolved_at", "INTEGER / REAL / TEXT", "告警记录；status：active（未确认）→ acked（已确认）→ resolved（已恢复）"],
         ["commands", "id(PK), ts, acked_ts, room, device_id, cmd, params, source, reason, status, message, latency_ms", "INTEGER / TEXT", "控制指令记录；source=manual/auto；status=ok/failed/timeout；latency_ms 为往返耗时"],
         ["settings", "key(PK), value", "TEXT", "全局设置，保存自动调节总开关 auto_master"],
+        ["CSV 导出文件", "与对应页面查询列一致（时间、房间、指标/指令、状态等）", "UTF-8 带 BOM 文本", "环境采样/控制记录/告警三类导出，逗号与引号转义，可直接用 Excel 打开"],
     ]
     while len(t_db.rows) < len(db_rows):
         t_db.add_row()
     fill_existing_table(t_db, db_rows, [2.3, 5.6, 2.6, 5.5], size=8.1, first_col_bold=True)
+    caption_before_table(doc, t_db, "表2-2 数据库表与导出文件")
     remove_para(find_para(doc, "若使用SQLite等数据库，简要提供主要数据表"))
     hint23 = find_para(doc, "【如有必要，插入简化的数据结构图")
     add_para(hint23, "数据表存放在 <程序目录>/data/envmon.db 中，Engine 在工作线程内创建 QSQLITE 连接并启用 WAL、synchronous=NORMAL 与 busy_timeout=3000；"
-                     "每个遥测入库与告警评估在同一槽函数内顺序完成。新房间首次遥测时自动插入默认阈值（温度 28/16℃、湿度 80/40%、光照 200 lux、CO₂ 1000 ppm，"
+                     "每个遥测入库与告警评估在同一槽函数内顺序完成。启动初始化即为客厅/主卧/书房/厨房预置默认阈值，后续新房间首次遥测也会自动补插（温度 28/16℃、湿度 80/40%、光照 200 lux、CO₂ 1000 ppm，"
                      "自动调节开启）。程序启动时把上次遗留的未恢复告警归档为 resolved、挂起指令标记为 timeout，避免陈旧状态干扰。")
     remove_para(hint23)
 
@@ -436,11 +482,12 @@ def build():
          "解析失败、缺字段、越界、未注册、device_id 不匹配或未知类型：回复 error(BAD_MESSAGE) 并写日志，累计 5 条异常断开连接；seq 不大于已接收序号时忽略；未匹配 ack 忽略；超长行断开"],
         ["Qt→设备（控制/配置）", "TCP 9527，NDJSON", "command / error",
          "command：seq（从 101 递增）, cmd（set_fan / set_light / set_humidifier / ping）, params, ts；error：code, message",
-         "设备离线时不发送并记 failed；3 秒未收到 ack 记 timeout 并提示；断线时该设备待应答命令全部记 failed；参数非法由设备回 ack(error, INVALID_PARAM/UNKNOWN_COMMAND)"],
+         "设备离线时不发送并记 failed；3 秒未收到 ack 记 timeout 并提示；断线时该设备待应答命令全部记 failed；参数非法回 ack(error, INVALID_PARAM)；未知命令回 ack(error, UNKNOWN_COMMAND)"],
         ["模拟器→Qt（如适用）", "与真实设备完全相同的 TCP + NDJSON 协议，复用同一套 DeviceManager 解析与业务处理流程", "同设备→Qt",
          "与真实设备字段一致；执行器状态在收到命令后更新并随 ack 与后续 telemetry 回传", "参数非法不改执行器状态并回 error ack；重连后 hello 重新注册并重置去重序号"],
     ]
     fill_existing_table(t_proto, proto_rows, [2.5, 2.9, 2.1, 4.6, 3.9], size=8.0, first_col_bold=True)
+    caption_before_table(doc, t_proto, "表2-3 通信方式与消息类型")
     remove_para(find_para(doc, "用简洁流程或表格说明通信方式"))
     hint24 = find_para(doc, "【选取1—2组典型上报及控制/应答报文")
     add_para(hint24, "典型遥测上报（设备 → Qt）：seq 为该设备上行报文的单调递增序号，用于去重；data 为四项环境指标；actuators 为当前执行器状态，"
@@ -449,7 +496,7 @@ def build():
         '{"type":"telemetry","device_id":"env-living-01","seq":68,"ts":1797994243481,"data":{"temperature":27.3,"humidity":60.8,"light":522,"co2":624},',
         ' "actuators":{"fan":{"on":true,"level":2},"light":{"on":false,"brightness":0},"humidifier":{"on":false}}}',
     ])
-    add_para(hint24, "典型控制命令与设备应答（Qt → 设备 → Qt）：Qt 端为书房节点分配命令序号 119 下发 2 档风扇；设备校验参数后延迟约 108 ms 回复 ack，"
+    add_para(hint24, "典型控制命令与设备应答（Qt → 设备 → Qt）：Qt 端为书房节点分配命令序号 119 下发 2 档风扇；设备校验参数后延迟回复 ack（本条 command ts=1797994243491、ack ts=1797994243602，ts 差值约 111 ms），"
                      "以 ref_seq 关联命令，并回传执行后的执行器状态快照，Qt 端据此计算往返耗时并刷新界面。", space_before=2, space_after=2)
     add_code_block(hint24, [
         'Qt → 设备  {"type":"command","device_id":"env-study-01","seq":119,"cmd":"set_fan","params":{"level":2},"ts":1797994243491}',
@@ -466,6 +513,7 @@ def build():
         ["其他线程/进程（模拟器 EnvSim）", "物理模型演化、周期上报、命令执行与延迟 ack、断线重连", "作为独立进程由命令行启动/关闭；每个节点断线 1.5 秒后自动重连", "与客户端仅通过 TCP JSON 报文交互，不共享内存"],
     ]
     fill_existing_table(t_thread, thread_rows, [2.7, 4.4, 4.0, 4.9], size=7.9, first_col_bold=True)
+    caption_before_table(doc, t_thread, "表2-4 线程与任务划分")
     remove_para(find_para(doc, "说明哪些操作可能耗时"))
     a25 = find_para(doc, "耗时操作") if False else None
     hint25 = find_para(doc, "【在此插入视觉处理流程图") if False else None
@@ -474,7 +522,7 @@ def build():
     add_para(h26, "线程设计要点：可能耗时的操作是 SQLite 写入/查询、CSV 导出与规则批量计算，它们全部位于工作线程 Engine 中；"
                   "主线程的网络 I/O 使用 QTcpSocket 异步信号，不调用 waitFor* 阻塞接口；跨线程参数全部为值语义结构体并已 qRegisterMetaType 注册，"
                   "界面数据（DataCache、各 Model）只在主线程读写。退出时先让工作线程关闭数据库并退出事件循环，再销毁窗口，集成测试也验证了断言失败异常路径下线程可正常回收。",
-             space_before=3, space_after=4)
+             space_before=3, size=9.5, line=1.1, space_after=4)
 
     # ---- 2.6 ----
     h26.text = ""
@@ -498,7 +546,7 @@ def build():
                   "setData 中调用 validateThresholds 校验，非法值发出 editRejected 并保持原值）、AlarmModel（告警 9 列，已恢复行置灰）、TelemetryModel"
                   "（环境采样 6 列）、CommandsModel（控制指令 9 列，来源与结果用徽章代理）、CommLogModel（最多保留 1500 条环形缓存，暂停时先入待显示缓冲）"
                   "配合 CommFilterProxy（QSortFilterProxyModel 子类）按方向与类型筛选；MainWindow 通过队列信号把查询结果交给页面 setRows，切换筛选条件时"
-                  "重新发起查询。表 7 汇总了页面与主要 Qt 技术的对应关系。")
+                  "重新发起查询。表 2-5 汇总了页面与主要 Qt 技术的对应关系。")
     remove_para(a27)
     remove_para(find_para(doc, "【插入必要的界面结构示意及核心页面截图"))
     add_table_before(doc, find_para(doc, "三、系统实现与测试"), [
@@ -506,33 +554,46 @@ def build():
         ["总览看板", "4 个 KPI 卡片；选中房间的四项环形仪表（房间下拉切换）；多房间温度对比折线（近 90 秒）；4 张可点击房间卡片", "QPainter 自绘仪表/开关/卡片、Qt Charts QLineSeries、QComboBox、QGridLayout"],
         ["房间监控", "房间选择与在线胶囊；房间级自动开关；2×2 仪表；智能调节状态解读；风扇 0–3 档/灯光开关+亮度/加湿器控制与反馈；近 1 分钟指标面积图（可切换指标，虚线为阈值）", "QSlider、QButtonGroup、SwitchButton、QAreaSeries + QDateTimeAxis/QValueAxis、QMetaObject::invokeMethod"],
         ["阈值与策略", "自动调节总开关与三条策略说明；可编辑阈值表（QTableView + 自定义 Delegate/SpinBox）；保存结果 Toast", "QAbstractTableModel、QStyledItemDelegate、QDoubleSpinBox、合法性校验"],
-        ["告警中心", "房间/状态/级别筛选；告警表（级别/状态徽章）；确认选中、全部确认、导出 CSV", "QAbstractTableModel、BadgeDelegate、QSortFilterProxy 外的工作线程查询、CSV 导出"],
-        ["历史数据", "环境采样/控制记录两个标签页；房间与时间范围筛选；4 秒自动刷新；导出 CSV", "QStackedWidget、QAbstractTableModel、QTimer、SQL 分页查询"],
+        ["告警中心", "房间/状态/级别筛选；告警表（级别/状态徽章）；确认选中、全部确认、导出 CSV", "QAbstractTableModel、BadgeDelegate、工作线程 SQL 条件查询筛选、CSV 导出"],
+        ["历史数据", "环境采样/控制记录两个标签页；房间与时间范围筛选；4 秒自动刷新；导出 CSV", "QStackedWidget、QAbstractTableModel、QTimer、SQL 条件查询（LIMIT 限量返回）"],
         ["通信日志", "方向/类型筛选；实时报文表（时间、方向、设备/房间、类型、摘要）；暂停/清空；下方格式化 JSON 原文", "QAbstractTableModel、QSortFilterProxyModel、QPlainTextEdit、QJsonDocument"],
-    ], widths_cm=[2.2, 8.4, 5.4], caption="表7 页面信息组织与 Qt 技术对应", size=7.9, first_col_bold=True)
+    ], widths_cm=[2.2, 8.4, 5.4], caption="表2-5 页面信息组织与 Qt 技术对应", size=7.9, first_col_bold=True)
 
-    # 插入界面截图到“三、系统实现与测试”一级标题之前（作为 2.7 的延续）
-    h31 = find_para(doc, "三、系统实现与测试")
-    add_figure(h31, SHOTS / "01_overview.png", "图3 总览看板（运行初期，10:47:53）：4 设备在线；客厅/主卧/厨房告警；客厅风扇 2 档自动降温中，书房已回落至舒适", 14.2)
-    add_figure(h31, SHOTS / "03_room_auto.png", "图4 房间监控——主卧自动调节：补光 80% 保持；湿度曲线在回差带 40%~45% 间运行，升至 45.0% 后自动关闭加湿器并反馈往返 91 ms", 14.2)
 
     # ======================= 三、系统实现与测试 =======================
     a31 = find_para(doc, "建议选择3—5张最能证明核心功能的截图")
-    add_para(a31, "核心功能沿“接入—解析—展示—决策—控制—记录”闭环实现：DeviceManager 与 Protocol 负责接入解析（2.4 节）；DataCache 缓存最近 420 个采样点，"
-                  "自绘 GaugeWidget 绘制 270° 圆弧仪表，MetricChart 用 QAreaSeries 画单指标趋势，MultiRoomChart 用 4 条 QLineSeries 对比房间温度；"
-                  "RuleEngine::evaluateAuto 给出自动命令，经 Engine → DeviceManager 下发并跟踪 ack，界面以绿色/红色反馈条显示结果（图4）。")
-    add_para(a31, "图5 为告警中心：厨房 CO₂ 升至 1399 ppm 触发“严重”告警（≥ 上限+300 ppm 升级），多条温度告警在回落至回差线以下后自动恢复，已确认/未确认状态清晰区分；"
-                  "历史数据页以 Model/View 展示环境采样与控制记录，每条指令的来源、参数、结果、耗时、触发原因与设备应答均来自 SQLite，可按房间与时间筛选并导出 CSV。")
+    h32 = find_para(doc, "3.2 功能测试与异常测试")
+    add_para(h32, "核心功能沿“接入—解析—展示—决策—控制—记录”闭环实现：DeviceManager 与 Protocol 负责接入解析（见 2.4 节）；DataCache 缓存最近 420 个采样点，"
+                  "自绘 GaugeWidget 绘制 270° 圆弧仪表，MetricChart 用 QAreaSeries 绘制单指标趋势，MultiRoomChart 用 4 条 QLineSeries 对比房间温度；"
+                  "RuleEngine::evaluateAuto 产生自动命令建议，经 Engine → DeviceManager 下发并跟踪 ack。以下 5 张核心截图均来自同一轮真实运行（EnvSim 四房间接入），"
+                  "未做后期改数。", size=9.5, line=1.1, space_after=4)
     remove_para(a31)
     remove_para(find_para(doc, "【在此插入核心系统截图"))
-    # 用 3.2 标题作锚点插入两张图
-    h32 = find_para(doc, "3.2 功能测试与异常测试")
-    add_figure(h32, SHOTS / "12_alarms_co2.png", "图5 告警中心：厨房 CO₂ 1399 ppm 严重告警，以及回差恢复、等级升级与人工确认后的多条记录", 14.2)
+
+    add_figure(h32, SHOTS / "01_overview.png", "图3-1 总览看板：四设备在线、四项环形仪表、多房间温度对比与房间状态卡片", 11.5)
+    add_para(h32, "说明：顶部 KPI 显示在线设备 4/4、平均温度 26.8℃、平均湿度 60.1%、未恢复告警 3 条；左下卡片标明各房间温湿度与风扇/灯光/加湿状态，"
+                  "证明多房间数据经 TCP 遥测解析后统一刷新到界面。点击任意房间卡片可跳转对应房间监控页。", size=9.5, line=1.1, space_after=3)
+
+    add_figure(h32, SHOTS / "02_room_manual.png", "图3-2 房间监控（手动模式）：风扇 3 档手动下发与执行反馈", 11.5)
+    add_para(h32, "说明：关闭客厅“本房间自动调节”后切换为手动控制，点击风扇 3 档；反馈条显示绿色“已执行：风扇已设为 3 档”，"
+                  "并记录手动来源与往返耗时 97 ms（11:02:14）；右下近 1 分钟温度曲线与红色阈值虚线（28℃）来自 Qt Charts QAreaSeries。", size=9.5, line=1.1, space_after=3)
+
+    add_figure(h32, SHOTS / "03_room_auto.png", "图3-3 房间监控（自动模式）：主卧补光与加湿器回差自动调节", 11.5)
+    add_para(h32, "说明：本房间自动调节开启时风扇/灯光/加湿器控件锁定并显示橙色提示横幅；主卧光照低于 200 lux 时已自动补光至 80%（图中保持 80%，当前照度 448 lux），"
+                  "湿度升至 45.0% 回差线时自动关闭加湿器，绿色反馈显示“加湿器已关闭、往返 115 ms”，验证自动策略与应答闭环。", size=9.5, line=1.1, space_after=3)
+
+    add_figure(h32, SHOTS / "12_alarms_co2.png", "图3-4 告警中心：厨房 CO₂ 1399 ppm 严重告警、回差恢复与确认状态", 11.5)
+    add_para(h32, "说明：共 11 条告警记录，厨房 CO₂ 达 1399 ppm（≥ 上限 1000+300 ppm）被升级为“严重”告警；多条温度/湿度/光照告警在回到回差线内侧后自动变为“已恢复”，"
+                  "级别与状态列由 BadgeDelegate 绘制徽章，底部状态栏说明“未确认 → 已确认 → 已恢复”流转规则。", size=9.5, line=1.1, space_after=3)
+
+    add_figure(h32, SHOTS / "07_history_commands.png", "图3-5 历史数据（控制记录标签）：指令来源、耗时、触发原因与设备应答", 11.5)
+    add_para(h32, "说明：表格数据由工作线程从 SQLite 按房间与时间范围限量查询返回（LIMIT 最多 500 条），每 4 秒自动刷新；"
+                  "同一列表中可对照手动指令（触发说明为“房间监控页手动操作”）与自动策略指令（写明温度/湿度触发原因）的结果和耗时，右上角支持导出 CSV。", size=9.5, line=1.1, space_after=4)
 
     # ---- 3.2 ----
     a32 = find_para(doc, "至少提供5个测试用例")
     add_para(a32, "测试分为单元测试（tests/tst_core.cpp，26 项）、集成测试（tests/tst_integration.cpp，6 项）与端到端测试（tools/e2e_test.py，39 项断言），"
-                  "覆盖正常流程、异常报文、参数错误、应答超时、断线/心跳超时、自动闭环、阈值校验、CSV 导出与重启恢复。表 8 摘录 8 组代表性用例，"
+                  "覆盖正常流程、异常报文、参数错误、应答超时、断线/心跳超时、自动闭环、阈值校验、CSV 导出与重启恢复。表 3-1 摘录 10 组代表性用例，"
                   "完整用例与日志见 docs/test_plan.md、docs/test-logs/。")
     remove_para(a32)
     test_rows = [
@@ -540,34 +601,42 @@ def build():
         ["T01", "新设备 hello + 舒适遥测（25℃ / 55% / 400 lux / 600 ppm）", "连接端口→注册→上报遥测", "设备上线；遥测字段正确入库；自动初始化默认阈值；无告警、无自动命令", "通过。e2e T01.1~T01.7（7 项断言）；tst_integration 步骤 1"],
         ["T02", "异常报文：非法 JSON、缺少 humidity、humidity=150（越界）", "依次发送异常报文后再发一条正常遥测", "每条异常返回 error(BAD_MESSAGE) 且不入库；连接保持可用", "通过。e2e T02.1~T02.5；日志“遥测字段 humidity=150.0 超出合理范围 [0, 100]”"],
         ["T03", "未 hello 发遥测；重复 seq=2（字段合法）；ack ref_seq=99999", "分别发送并查询数据库与日志", "未注册被拒绝；重复遥测忽略且不告警；未匹配 ack 忽略；连接仍可用", "通过。e2e T03 / T04；日志含“重复遥测 seq=2…已忽略”"],
-        ["T04", "客厅关闭房间自动，界面点击风扇 3 档", "触发手动控制→假设备收到命令→回复 ack ok", "commands 记 manual/ok 与耗时；界面绿色“已执行：风扇已设为 3 档”", "通过。tst_integration 步骤 2（48~51 ms）；手动控制反馈见 3.1 说明"],
+        ["T04", "客厅关闭房间自动，界面点击风扇 3 档", "触发手动控制→假设备收到命令→回复 ack ok", "commands 记 manual/ok 与耗时；界面绿色“已执行：风扇已设为 3 档”", "通过。tst_integration 步骤 2（51 ms）；运行界面实测往返 97 ms（图 3-2）"],
         ["T05", "设备返回 ack error(INVALID_PARAM)；设备收到命令不应答", "分别触发命令并观察反馈", "失败记 failed 且 message 含错误码；3 秒后记 timeout；界面红色提示", "通过。tst_integration 步骤 3/4；e2e T07（实测 3.06 s）"],
         ["T06", "设备断开 TCP；同 device_id 重连且序号从 1 开始；设备静默 6.5 s", "断开/重连/静默等待看门狗", "断线立即离线并禁用控制按钮；重连不误判重复；静默约 6.5 s 判定心跳超时，恢复上报后重新在线", "通过。e2e T08/T09（6.67 s）；tst_integration 步骤 5"],
-        ["T07", "自动闭环：29.5℃ 风扇关 → 27.4℃ → 冷却 2 s 后 27.1℃；主卧加湿循环", "上报遥测并对自动命令回 ack", "自动下发 2 档并产生高温告警；回差带不重复下发、告警恢复；27.1℃ 自动关风扇；主卧 45% 自动关加湿", "通过。e2e T05（8 项断言）；图3、图4"],
-        ["T08", "阈值上限改 17.0（下限 16）再改 30.0；确认告警；导出三类 CSV；重启恢复", "模型编辑→查库；确认告警；导出后重启引擎", "非法阈值拒绝且库不变；合法阈值保存；告警变 acked；CSV 带 BOM 且转义正确；遗留告警归档、挂起指令置 timeout", "通过。tst_integration：guiWorkflow / csvExportAndValidation / restartRecovery / queryAndFilter"],
+        ["T07", "自动闭环：29.5℃ 风扇关 → 27.4℃ → 冷却 2 s 后 27.1℃；主卧加湿循环", "上报遥测并对自动命令回 ack", "自动下发 2 档并产生高温告警；回差带不重复下发、告警恢复；27.1℃ 自动关风扇；主卧 45% 自动关加湿", "通过。e2e T05（8 项断言）；图 3-3"],
+        ["T08", "阈值上限改 17.0（当前下限 16.0）再改 30.0", "ThresholdModel::setData 编辑后查询数据库", "low<high 不满足时拒绝并保留原值；合法值写库并立即生效", "通过。日志“温度下限需至少比上限低 1℃”；tst_integration guiWorkflow"],
+        ["T09", "确认选中告警；导出环境/指令/告警三类 CSV", "点击确认与导出按钮后检查表状态与文件头", "未确认告警状态变 acked；CSV 含 UTF-8 BOM，逗号/引号正确转义", "通过。tst_integration csvExportAndValidation"],
+        ["T10", "遗留 active 告警与 pending 指令后重启引擎；按房间/时间筛选查询", "shutdown 后重新 initialize 并调用查询接口", "遗留告警归档为 resolved，挂起指令置 timeout；筛选返回对应记录", "通过。tst_integration restartRecovery / queryAndFilter"],
     ]
     while len(t_test.rows) < len(test_rows):
         t_test.add_row()
     fill_existing_table(t_test, test_rows, [1.0, 3.3, 2.8, 4.0, 4.9], size=7.7, first_col_bold=True, center_cols=(0,))
+    caption_before_table(doc, t_test, "表3-1 功能与异常测试用例")
     a32b = find_para(doc, "3.3 设备接入或模拟运行验证")
     add_para(a32b, "测试结论：Release 构建下 tst_core 26 passed / 0 failed、tst_integration 6 passed / 0 failed；e2e_test.py 39 / 39 通过。"
-                   "失败用例在修正过程中均保留定位记录（见第四章 4.3）。", space_before=3, space_after=4)
+                   "失败用例在修正过程中均保留定位记录（见第四章 4.3）。", space_before=3, size=9.5, line=1.1, space_after=4)
 
     # ---- 3.3 ----
     a33 = find_para(doc, "真实硬件项目：选取能证明设备连接")
-    add_para(a33, "模拟运行证据一（界面原始报文）：图6 为通信日志页，列表实时记录 316 条报文（遥测、心跳、指令、应答与自动命令），"
-                  "选中下发的 command 后下方显示格式化 JSON：device_id=env-study-01、seq=119、cmd=set_fan、params.level=2；随后的 ack（ref_seq=119）表示执行成功，耗时 108 ms。")
+    add_para(a33, "模拟运行证据一（客户端界面与原始报文，图 3-6）：通信日志页实时记录共 330 条上下行报文。选中客厅节点 env-living-01 的一条下发指令"
+                  "（11:02:40.637，类型为“指令”，摘要 seq=125 set_fan {\"level\":2}），下方报文原文显示格式化 JSON；列表紧随其后即设备回传的应答"
+                  "（11:02:40.730，ref_seq=125，执行成功）。", space_after=2)
     remove_para(a33)
     hint33 = find_para(doc, "【在此插入1—2组关键运行证据")
-    add_figure(hint33, SHOTS / "08_comm_log_command.png", "图6 通信日志：实时上下行报文列表与选中命令的原始 JSON（command seq=119 → ack ref_seq=119）", 14.2)
-    add_para(hint33, "模拟运行证据二（模拟器收发与客户端日志摘录，原文取自运行记录，已省略时间前缀与重复遥测行）：", space_before=2, space_after=2)
+    add_figure(hint33, SHOTS / "08_comm_log_command.png", "图3-6 通信日志与原始 JSON：客厅 command（seq=125）下发及对应 ack 报文", 11.5)
+    add_para(hint33, "模拟运行证据二（同一次运行的模拟器终端输出、SQLite 入库记录与异常测试日志，三方互证）：以下模拟器行摘自 docs/test-logs/simulator_capture_1102.log"
+                     "（原样摘自 11:02 截图运行记录），客户端收到/发出的时刻与图 3-6 列表时间戳、SQLite commands 表的 ts/latency_ms 一一对应。", space_before=2, space_after=2)
     add_code_block(hint33, [
-        "# EnvSim 模拟器输出（书房节点收到自动命令并应答）",
-        "[10:50:43.491] [书房|env-study-01] ← 收到命令 seq=119 set_fan {\"level\":2} → 参数校验通过",
-        "[10:50:43.599] [书房|env-study-01] → 发送应答 ref_seq=119 成功：风扇已设为 2 档",
-        "[10:50:43.661] [书房|env-study-01] 遥测 seq=69 温度 27.8℃ 湿度 52.7% 光照 372lux CO2 768ppm | 风扇 2 档",
+        "# 1) EnvSim 模拟器输出（simulator_capture_1102.log，与图 3-6 同一进程运行）",
+        '[11:02:40.638] [客厅|env-living-01] ← 收到命令 seq=125 set_fan {"level":2} → 参数校验通过',
+        "[11:02:40.729] [客厅|env-living-01] → 发送应答 ref_seq=125 成功：风扇已设为 2 档 | 当前执行器：风扇 2 档 · 灯光 关 · 加湿 关",
         "",
-        "# 客户端运行日志（e2e 测试，docs/test-logs/e2e_app_runtime.log 摘录）",
+        "# 2) SQLite commands 表对应记录（同一运行目录 envmon.db 查询结果）",
+        'room=客厅 | cmd=set_fan | params={"level":2} | source=auto | status=ok | latency_ms=93 | message=风扇已设为 2 档',
+        "触发原因=温度 28.0℃ 达到上限 28.0℃，开启风扇 2 档；ts=11:02:40.637，acked_ts=11:02:40.730（差值 93 ms）",
+        "",
+        "# 3) 异常与自动闭环日志（e2e_test.py 运行时 docs/test-logs/e2e_app_runtime.log 摘录，省略日期前缀）",
         "[11:00:40.058] [WARN] [提示] 协议错误：遥测字段 humidity=150.0 超出合理范围 [0, 100]",
         "[11:00:40.423] [WARN] [协议] 测试A 重复遥测 seq=2（<= 已接收序号 2），已忽略",
         "[11:00:42.126] [WARN] [告警] 触发 测试A 温度 29.5℃ 超过上限 28.0℃",
@@ -575,6 +644,9 @@ def build():
         "[11:00:43.031] [INFO] [告警] 恢复 测试A 温度",
         "[11:00:44.562] [INFO] [命令] 测试A 风扇→关闭 自动策略 状态=已执行 耗时=31ms 说明=风扇已关闭",
     ], size=7.4)
+    add_para(hint33, "证据自证结论：客户端 11:02:40.637 下发命令，模拟器 1 ms 后（.638）收到，.729 发出 ack，客户端 .730 收到，"
+                     "SQLite 记录 latency_ms=93，时间差与入库耗时完全一致；且该条命令 source=auto、触发原因为 28.0℃ 越上限，证明自动闭环并非界面模拟数值。"
+                     "异常日志同时证明非法字段被拒绝、重复序号被去重、越限触发告警与回差恢复均留有可追溯记录。", space_before=2, size=9.5, line=1.1, space_after=4)
     remove_para(hint33)
 
     # ---- 3.4 ----
@@ -583,15 +655,20 @@ def build():
         commit_cnt = subprocess.check_output(["git", "rev-list", "--count", "HEAD"], cwd=str(ROOT)).decode().strip()
     except Exception:
         commit_cnt = "20+"
-    add_para(a34, "项目使用 Git 进行版本管理（源码包保留 .git 目录），共 %s 次有效提交，按“工程骨架→协议规则→模拟器→数据引擎与通信→界面组件→页面联调→"
-                  "测试补强→文档与素材”逐步推进，提交信息为中文短句并对应真实改动；图7 为 git log 摘要。" % commit_cnt)
+    add_para(a34, "项目使用 Git 进行版本管理（源码包保留完整 .git 目录），并同步托管于公开仓库 %s 。截至本报告生成共 %s 次有效提交，"
+                  "按“工程骨架→协议规则→模拟器→数据引擎与通信→界面组件→页面联调→测试补强→文档与工具”逐步推进，"
+                  "提交信息对应真实改动（图 3-7 为 git log 摘要）。" % (GITHUB_URL, commit_cnt))
     remove_para(a34)
     hint34 = find_para(doc, "【在此插入Git提交历史截图或精简日志")
-    add_figure(hint34, ASSETS / "git_history.png", "图7 Git 提交历史（git log：提交哈希、时间与中文提交说明）", 14.6)
-    add_para(hint34, "关键提交说明：① 90a7c82 初始化 Qt 工程、实现报文协议与阈值规则，并紧随其后用单元测试固定协议解析、告警回差与自动策略；"
-                     "② 713eb8e 加入独立 TCP 设备模拟器，使链路可复现；③ 4aebdf6 实现工作线程数据引擎与通信管理，打通 SQLite、告警、自动调节与命令超时；"
-                     "④ 2790115 完成六个页面与主窗口并首次联调跑通端到端流程；⑤ d6df7cf 加入端到端与 C++ 集成测试，覆盖超时、离线与参数错误；"
-                     "⑥ 3524f8c 消除 Qt 弃用接口告警，使 Release 构建零警告。", space_before=2, space_after=5)
+    add_figure(hint34, ASSETS / "git_history.png", "图3-7 Git 提交历史摘要（git log：提交哈希、时间与中文提交说明）", 11.5)
+    h_fix = git_short_hash("补入 Engine")
+    h_demo = git_short_hash("演示录制")
+    add_para(hint34, "关键提交说明：① 90a7c82 初始化 Qt 工程、实现报文协议与阈值规则，随后用单元测试固定协议解析、告警回差与自动策略；"
+                     "② 713eb8e 加入独立 TCP 设备模拟器，使链路可复现；③ 4aebdf6 接入数据引擎与通信管理；④ 2790115 完成六个页面与主窗口并首次端到端联调；"
+                     "⑤ d6df7cf 加入端到端与 C++ 集成测试；⑥ 3524f8c 消除 Qt 弃用接口告警，Release 构建零警告。", space_before=2, space_after=2)
+    add_para(hint34, "修复与迭代痕迹：%s 修复 .gitignore 中“data/”误把源码目录 src/data/ 一并忽略的问题，补入此前未跟踪的 Engine 数据引擎源码（engine.cpp/engine.h），"
+                     "并随后用干净克隆目录重新构建验证；%s 为截图驱动增加 --demo 演示时间表与逐帧抓取，补充录制与视频合成脚本；"
+                     "后续提交完成报告黑白排版、证据编号核对与提交包整理，体现持续修改而非一次性导入。" % (h_fix, h_demo), space_after=5)
     remove_para(hint34)
 
     # ======================= 四、AI Coding 工具使用记录 =======================
@@ -605,6 +682,7 @@ def build():
          "核对每次编译/测试输出与日志，失败即定位修复并回归；报告中的代码、截图、日志与测试结果均对应真实运行产物"],
     ]
     fill_existing_table(t_ai, ai_rows, [2.6, 3.0, 5.3, 5.1], size=8.1, first_col_bold=True)
+    caption_before_table(doc, t_ai, "表4-1 AI 工具使用情况")
     remove_para(find_para(doc, "如实填写使用过的AI工具及用途"))
 
     prompt_rows = [
@@ -623,6 +701,7 @@ def build():
          "实际运行；修正重复报文用例温度越界、补充去重日志、修正 QLatin1String 处理中文的问题，最终 39/39 通过"],
     ]
     fill_existing_table(t_prompt, prompt_rows, [0.9, 3.4, 5.0, 6.7], size=7.9, first_col_bold=True, center_cols=(0,))
+    caption_before_table(doc, t_prompt, "表4-2 关键 Prompt 与采用情况")
     # 清理第 4 行占位符（模板原 1 行示例 + 3 空行，已全部覆盖）
 
     # ---- 4.3 ----
@@ -635,7 +714,7 @@ def build():
                  "并把阈值线的 setVisible(false) 移到加入图表之后。随后在首轮截图复盘中又发现三处界面问题并一并修改：房间页“自动调节中，手动控制已锁定”标签与卡片标题重叠，"
                  "改为头部下方独立整行横幅；通信日志类型列文字过长在 36px 行高内折行被裁切，改为“注册/遥测/心跳/应答/指令/错误”短标签；"
                  "截图时随机弹出的自动调节提示气泡遮挡底部卡片，在 showToast() 中增加取证环境变量 ENVGUARD_SILENT_TOAST 抑制浮层（不影响日志与业务）。")
-    add_para(f1, "验证结果：重新启动后日志不再出现该警告；重新执行截图脚本得到 12 张排版正常的界面图（图3~图6）；tst_integration 与 e2e 测试全部通过。")
+    add_para(f1, "验证结果：重新启动后日志不再出现该警告；重新执行截图脚本得到 12 张排版正常的界面图（图 3-1～图 3-6）；tst_integration 与 e2e 测试全部通过。")
     remove_para(f1)
 
     p2_title = find_para(doc, "问题2：涉及的文件/函数")
@@ -658,7 +737,7 @@ def build():
     add_para(f4, "关键代码一：RuleEngine::evaluateAuto()（src/core/ruleengine.cpp）。输入为一条遥测、该房间阈值、总开关与当前时间，输出零到多条命令建议 CommandProposal。"
                  "逻辑：总开关或房间自动关闭时返回空；距上次建议不足 2000 ms 返回空（冷却）；温度 ≥ 上限+2℃ 期望 3 档、≥ 上限 期望 2 档、≤ 上限−0.8℃ 关闭，"
                  "回差带内保持当前档位，期望与当前不同才生成 set_fan；光照低于下限且灯未开或亮度不足 80 时生成 set_light{on:true, brightness:80}，不自动关灯；"
-                 "湿度 ≤ 下限开加湿、≥ 下限+5% 关加湿。阈值经 validateThresholds 保证 low<high，命令是否生效由 ack 与后续遥测确认。我们修改了两点："
+                 "湿度 ≤ 下限开加湿、≥ 下限+5% 关加湿。阈值经 validateThresholds 保证 low<high，命令是否生效由 ack 与后续遥测确认。本人修改了两点："
                  "冷却时间只在产生建议后更新；阈值保存与总开关变化时调用 resetAutoCooldown()，让新策略立即生效。")
     add_para(f4, "关键代码二：DeviceManager::sendCommand() 与 finishPending()（src/net/devicemanager.cpp）。sendCommand 先检查在线与套接字状态，离线直接生成 failed 结果与日志帧；"
                  "在线则分配从 101 递增的 seq，用 Protocol::buildCommand 发送，并把含单次 QTimer（3000 ms）的 PendingCommand 存入 m_pending。收到 ack 后按 ref_seq 取出命令、"
@@ -680,6 +759,29 @@ def build():
                  "Charts 初始化顺序、定时器精度、校验顺序、日志缺失与中文字符串比较等问题都是通过日志和失败用例定位修正的。后续可接入真实 ESP32 节点验证同一协议、"
                  "增加除湿执行器与多节点聚合、扩展能耗统计报表与更多故障注入场景。")
     remove_para(f5)
+
+    # 全篇黑白统一处理：标题样式与全部文字设为黑色、所有底纹设为纯白，消除模板自带蓝色标题/蓝色底纹
+    for st in doc.styles:
+        if st.type == WD_STYLE_TYPE.PARAGRAPH and (st.name.startswith("Heading") or st.name.startswith("标题")):
+            st.font.color.rgb = RGBColor(0, 0, 0)
+    for p_el in doc.element.body.iter(qn("w:p")):
+        p_obj = Paragraph(p_el, doc)
+        p_name = p_obj.style.name if p_obj.style is not None else ""
+        for r in p_obj.runs:
+            r.font.color.rgb = RGBColor(0, 0, 0)
+            if p_name.startswith("Heading"):
+                rPr = r._element.get_or_add_rPr()
+                rFonts = rPr.find(qn("w:rFonts"))
+                if rFonts is None:
+                    rFonts = OxmlElement("w:rFonts")
+                    rPr.append(rFonts)
+                rFonts.set(qn("w:ascii"), "黑体")
+                rFonts.set(qn("w:hAnsi"), "黑体")
+                rFonts.set(qn("w:eastAsia"), "黑体")
+    for shd in doc.element.body.iter(qn("w:shd")):
+        shd.set(qn("w:fill"), "FFFFFF")
+        shd.set(qn("w:color"), "auto")
+        shd.set(qn("w:val"), "clear")
 
     # 保存
     OUT_DIR.mkdir(parents=True, exist_ok=True)
