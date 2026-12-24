@@ -565,7 +565,7 @@ def build():
     h32 = find_para(doc, "3.2 功能测试与异常测试")
     add_para(h32, "核心功能沿“接入—解析—展示—决策—控制—记录”闭环实现：DeviceManager 与 Protocol 负责接入解析（见 2.4 节）；DataCache 缓存最近 420 个采样点，"
                   "自绘 GaugeWidget 绘制 270° 圆弧仪表，MetricChart 用 QAreaSeries 绘制单指标趋势，MultiRoomChart 用 4 条 QLineSeries 对比房间温度；"
-                  "RuleEngine::evaluateAuto 产生自动命令建议，经 Engine → DeviceManager 下发并跟踪 ack。以下 5 张核心截图均来自同一轮真实运行（EnvSim 四房间接入），"
+                  "RuleEngine::evaluateAuto 产生自动命令建议，经 Engine → DeviceManager 下发并跟踪 ack。以下 7 张核心截图均来自同一轮真实运行（EnvSim 四房间接入），"
                   "未做后期改数。", size=9.5, line=1.1, space_after=4)
     remove_para(a31)
     remove_para(find_para(doc, "【在此插入核心系统截图"))
@@ -582,11 +582,19 @@ def build():
     add_para(h32, "说明：本房间自动调节开启时风扇/灯光/加湿器控件锁定并显示橙色提示横幅；主卧光照低于 200 lux 时已自动补光至 80%（图中保持 80%，当前照度 448 lux），"
                   "湿度升至 45.0% 回差线时自动关闭加湿器，绿色反馈显示“加湿器已关闭、往返 115 ms”，验证自动策略与应答闭环。", size=9.5, line=1.1, space_after=3)
 
-    add_figure(h32, SHOTS / "12_alarms_co2.png", "图3-4 告警中心：厨房 CO₂ 1399 ppm 严重告警、回差恢复与确认状态", 11.5)
+    add_figure(h32, SHOTS / "04_strategy.png", "图3-4 阈值与策略：自动调节总开关、三条策略说明与可编辑阈值表", 11.5)
+    add_para(h32, "说明：顶部总开关可一键启停全局自动调节，下方卡片给出温度→风扇、光照→补光、湿度→加湿三条策略及回差参数；"
+                  "阈值表由 ThresholdModel + ThresholdDelegate（QDoubleSpinBox）提供双击编辑，合法性校验不通过时拒绝保存并提示，合法值即时写入 SQLite thresholds 表。", size=9.5, line=1.1, space_after=3)
+
+    add_figure(h32, SHOTS / "12_alarms_co2.png", "图3-5 告警中心：厨房 CO₂ 1399 ppm 严重告警、回差恢复与确认状态", 11.5)
     add_para(h32, "说明：共 11 条告警记录，厨房 CO₂ 达 1399 ppm（≥ 上限 1000+300 ppm）被升级为“严重”告警；多条温度/湿度/光照告警在回到回差线内侧后自动变为“已恢复”，"
                   "级别与状态列由 BadgeDelegate 绘制徽章，底部状态栏说明“未确认 → 已确认 → 已恢复”流转规则。", size=9.5, line=1.1, space_after=3)
 
-    add_figure(h32, SHOTS / "07_history_commands.png", "图3-5 历史数据（控制记录标签）：指令来源、耗时、触发原因与设备应答", 11.5)
+    add_figure(h32, SHOTS / "06_history_telemetry.png", "图3-6 历史数据（环境采样标签）：按房间与时间筛选的采样明细与 CSV 导出", 11.5)
+    add_para(h32, "说明：环境采样页展示从 SQLite telemetry 表按房间与时间范围查询的原始采样（温度/湿度/光照/CO₂），"
+                  "底部状态栏显示“环境采样 176 条（显示最近 176 条），最多显示最近 500 条”，页面可见时每 4 秒自动刷新，右上角可导出 CSV。", size=9.5, line=1.1, space_after=3)
+
+    add_figure(h32, SHOTS / "07_history_commands.png", "图3-7 历史数据（控制记录标签）：指令来源、耗时、触发原因与设备应答", 11.5)
     add_para(h32, "说明：表格数据由工作线程从 SQLite 按房间与时间范围限量查询返回（LIMIT 最多 500 条），每 4 秒自动刷新；"
                   "同一列表中可对照手动指令（触发说明为“房间监控页手动操作”）与自动策略指令（写明温度/湿度触发原因）的结果和耗时，右上角支持导出 CSV。", size=9.5, line=1.1, space_after=4)
 
@@ -619,16 +627,16 @@ def build():
 
     # ---- 3.3 ----
     a33 = find_para(doc, "真实硬件项目：选取能证明设备连接")
-    add_para(a33, "模拟运行证据一（客户端界面与原始报文，图 3-6）：通信日志页实时记录共 330 条上下行报文。选中客厅节点 env-living-01 的一条下发指令"
+    add_para(a33, "模拟运行证据一（客户端界面与原始报文，图 3-8）：通信日志页实时记录共 330 条上下行报文。选中客厅节点 env-living-01 的一条下发指令"
                   "（11:02:40.637，类型为“指令”，摘要 seq=125 set_fan {\"level\":2}），下方报文原文显示格式化 JSON；列表紧随其后即设备回传的应答"
                   "（11:02:40.730，ref_seq=125，执行成功）。", space_after=2)
     remove_para(a33)
     hint33 = find_para(doc, "【在此插入1—2组关键运行证据")
-    add_figure(hint33, SHOTS / "08_comm_log_command.png", "图3-6 通信日志与原始 JSON：客厅 command（seq=125）下发及对应 ack 报文", 11.5)
+    add_figure(hint33, SHOTS / "08_comm_log_command.png", "图3-8 通信日志与原始 JSON：客厅 command（seq=125）下发及对应 ack 报文", 11.5)
     add_para(hint33, "模拟运行证据二（同一次运行的模拟器终端输出、SQLite 入库记录与异常测试日志，三方互证）：以下模拟器行摘自 docs/test-logs/simulator_capture_1102.log"
-                     "（原样摘自 11:02 截图运行记录），客户端收到/发出的时刻与图 3-6 列表时间戳、SQLite commands 表的 ts/latency_ms 一一对应。", space_before=2, space_after=2)
+                     "（原样摘自 11:02 截图运行记录），客户端收到/发出的时刻与图 3-8 列表时间戳、SQLite commands 表的 ts/latency_ms 一一对应。", space_before=2, space_after=2)
     add_code_block(hint33, [
-        "# 1) EnvSim 模拟器输出（simulator_capture_1102.log，与图 3-6 同一进程运行）",
+        "# 1) EnvSim 模拟器输出（simulator_capture_1102.log，与图 3-8 同一进程运行）",
         '[11:02:40.638] [客厅|env-living-01] ← 收到命令 seq=125 set_fan {"level":2} → 参数校验通过',
         "[11:02:40.729] [客厅|env-living-01] → 发送应答 ref_seq=125 成功：风扇已设为 2 档 | 当前执行器：风扇 2 档 · 灯光 关 · 加湿 关",
         "",
@@ -657,10 +665,11 @@ def build():
         commit_cnt = "20+"
     add_para(a34, "项目使用 Git 进行版本管理（源码包保留完整 .git 目录），并同步托管于公开仓库 %s 。截至本报告生成共 %s 次有效提交，"
                   "按“工程骨架→协议规则→模拟器→数据引擎与通信→界面组件→页面联调→测试补强→文档与工具”逐步推进，"
-                  "提交信息对应真实改动（图 3-7 为 git log 摘要）。" % (GITHUB_URL, commit_cnt))
+                  "提交信息对应真实改动，并按阶段分批次推送至 GitHub（图 3-9 为 git log 摘要，图 3-10 为 GitHub 仓库提交历史页面截图）。" % (GITHUB_URL, commit_cnt))
     remove_para(a34)
     hint34 = find_para(doc, "【在此插入Git提交历史截图或精简日志")
-    add_figure(hint34, ASSETS / "git_history.png", "图3-7 Git 提交历史摘要（git log：提交哈希、时间与中文提交说明）", 11.5)
+    add_figure(hint34, ASSETS / "git_history.png", "图3-9 Git 提交历史摘要（git log：提交哈希、时间与中文提交说明）", 11.5)
+    add_figure(hint34, ASSETS / "github_commits.png", "图3-10 GitHub 仓库提交历史页面截图（TOR1SE/EnvGuard，main 分支，作者林苗苗，12-23～12-24 持续提交与修复记录）", 12.6)
     h_fix = git_short_hash("补入 Engine")
     h_demo = git_short_hash("演示录制")
     add_para(hint34, "关键提交说明：① 90a7c82 初始化 Qt 工程、实现报文协议与阈值规则，随后用单元测试固定协议解析、告警回差与自动策略；"
@@ -714,7 +723,7 @@ def build():
                  "并把阈值线的 setVisible(false) 移到加入图表之后。随后在首轮截图复盘中又发现三处界面问题并一并修改：房间页“自动调节中，手动控制已锁定”标签与卡片标题重叠，"
                  "改为头部下方独立整行横幅；通信日志类型列文字过长在 36px 行高内折行被裁切，改为“注册/遥测/心跳/应答/指令/错误”短标签；"
                  "截图时随机弹出的自动调节提示气泡遮挡底部卡片，在 showToast() 中增加取证环境变量 ENVGUARD_SILENT_TOAST 抑制浮层（不影响日志与业务）。")
-    add_para(f1, "验证结果：重新启动后日志不再出现该警告；重新执行截图脚本得到 12 张排版正常的界面图（图 3-1～图 3-6）；tst_integration 与 e2e 测试全部通过。")
+    add_para(f1, "验证结果：重新启动后日志不再出现该警告；重新执行截图脚本得到 12 张排版正常的界面图（图 3-1～图 3-8）；tst_integration 与 e2e 测试全部通过。")
     remove_para(f1)
 
     p2_title = find_para(doc, "问题2：涉及的文件/函数")

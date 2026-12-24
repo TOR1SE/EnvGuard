@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """生成课程设计报告所需图表：甘特图、系统架构与数据流图、Git 提交历史图。
 
-全部使用黑白/灰度配色，保证打印与阅读风格统一。
+报告正文表格/代码/甘特图/Git历史图保持黑白风格；系统总体架构与数据流图按课程要求使用彩色区分层次与数据流。
 用法：python tools/report/make_assets.py
 输出：docs/report_assets/{gantt.png, architecture.png, git_history.png}
 """
@@ -129,91 +129,91 @@ def make_architecture():
     fig.patch.set_facecolor("white")
 
     # 标题
-    ax.text(1.2, 97.2, "EnvGuard 系统总体架构与数据流", fontproperties=fp_bold, fontsize=14.5, color="#000000", va="top")
+    ax.text(1.2, 97.2, "EnvGuard 系统总体架构与数据流", fontproperties=fp_bold, fontsize=14.5, color="#0F172A", va="top")
     ax.text(24.0, 97.0, "（设备模拟器 / 可选 ESP32  ·  Qt 客户端  ·  SQLite  ·  规则引擎与自动策略）",
-            fontproperties=fp_reg, fontsize=9, color="#333333", va="top")
+            fontproperties=fp_reg, fontsize=9, color="#64748B", va="top")
 
     # ---------------- 设备层 ----------------
-    box(ax, 1.2, 10.5, 23.0, 82.5, fc="#F7F7F7", ec="#444444", lw=1.2, radius=1.4)
+    box(ax, 1.2, 10.5, 23.0, 82.5, fc="#F0F7FF", ec="#93C5FD", lw=1.2, radius=1.4)
     ax.text(12.7, 90.6, "设备层（独立进程 EnvSim / 可选 ESP32）", ha="center", va="top",
-            fontproperties=fp_bold, fontsize=10, color="#000000", zorder=5)
-    box(ax, 2.6, 64.5, 20.2, 23.0, fc="#FFFFFF", ec="#666666")
+            fontproperties=fp_bold, fontsize=10, color="#1D4ED8", zorder=5)
+    box(ax, 2.6, 64.5, 20.2, 23.0, fc="#FFFFFF", ec="#BFDBFE")
     text_block(ax, 2.6, 64.5, 20.2, 23.0, "环境节点 × 4（客厅 / 主卧 / 书房 / 厨房）",
                "物理模型：温度 · 湿度 · 光照 · CO2\n执行器：风扇 0–3 档 · 灯光 0–100% · 加湿器\n"
                "收到 command：校验参数 → 延迟 70–110ms\n执行 → 回复 ack（含执行器状态快照）\n"
                "内置场景：高温 / 昏暗干燥 / 厨房烹饪 CO2 升高", body_size=7.7)
-    box(ax, 2.6, 44.5, 20.2, 17.0, fc="#FFFFFF", ec="#666666")
+    box(ax, 2.6, 44.5, 20.2, 17.0, fc="#FFFFFF", ec="#BFDBFE")
     text_block(ax, 2.6, 44.5, 20.2, 17.0, "通信行为",
                "TCP 连接 127.0.0.1:9527\n断线 1.5 秒自动重连、重连后序号归零\n"
                "telemetry 周期 1.2s · heartbeat 周期 3s", body_size=7.8)
-    box(ax, 2.6, 13.0, 20.2, 28.0, fc="#FFFFFF", ec="#666666")
+    box(ax, 2.6, 13.0, 20.2, 28.0, fc="#FFFFFF", ec="#BFDBFE")
     text_block(ax, 2.6, 13.0, 20.2, 28.0, "设备侧协议处理",
                "hello 注册（device_id / room / model / fw）\ntelemetry 遥测上报（seq 单调递增）\n"
                "heartbeat 心跳\ncommand 执行（参数非法返回 INVALID_PARAM）\nack 应答（ref_seq 对应命令 seq）\n"
                "error 上报（可选）", body_size=7.8)
 
     # ---------------- 通信链路 ----------------
-    arrow(ax, (24.6, 76), (28.8, 76), color="#000000", lw=2.0)
-    arrow(ax, (28.8, 69), (24.6, 69), color="#222222", lw=1.8, ls="--")
-    ax.text(26.7, 78.2, "① 上报", ha="center", fontproperties=fp_bold, fontsize=8.2, color="#000000")
-    ax.text(26.7, 66.6, "⑤ 下发", ha="center", fontproperties=fp_bold, fontsize=8.2, color="#000000")
+    arrow(ax, (24.6, 76), (28.8, 76), color="#2563EB", lw=2.0)
+    arrow(ax, (28.8, 69), (24.6, 69), color="#0D9488", lw=2.0)
+    ax.text(26.7, 78.2, "① 上报", ha="center", fontproperties=fp_bold, fontsize=8.2, color="#1D4ED8")
+    ax.text(26.7, 66.6, "⑤ 下发", ha="center", fontproperties=fp_bold, fontsize=8.2, color="#0F766E")
     ax.text(26.7, 55.0, "TCP 9527\nNDJSON\n一行一条\nUTF-8 JSON\n单行 ≤ 64KB", ha="center", va="center",
-            fontproperties=fp_reg, fontsize=7.4, color="#111111",
-            bbox=dict(boxstyle="round,pad=0.35", fc="#FFFFFF", ec="#555555", lw=0.8))
+            fontproperties=fp_reg, fontsize=7.4, color="#475569",
+            bbox=dict(boxstyle="round,pad=0.35", fc="#FFFFFF", ec="#CBD5E1", lw=0.8))
 
     # ---------------- Qt 客户端 ----------------
-    box(ax, 29.8, 7.0, 49.4, 86.0, fc="#FFFFFF", ec="#222222", lw=1.3, radius=1.4)
+    box(ax, 29.8, 7.0, 49.4, 86.0, fc="#FFFFFF", ec="#64748B", lw=1.2, radius=1.4)
     ax.text(54.5, 91.2, "Qt 客户端 EnvGuard（Qt 6.11.2 · C++17 · Widgets / Network / Sql / Charts）",
-            ha="center", va="top", fontproperties=fp_bold, fontsize=10.2, color="#000000", zorder=5)
+            ha="center", va="top", fontproperties=fp_bold, fontsize=10.2, color="#0F172A", zorder=5)
 
     # 主线程区域
-    box(ax, 31.0, 39.2, 47.0, 48.0, fc="#FAFAFA", ec="#555555", lw=1.0, radius=1.2)
+    box(ax, 31.0, 39.2, 47.0, 48.0, fc="#F5F9FF", ec="#93C5FD", lw=1.0, radius=1.2)
     ax.text(54.5, 85.6, "主线程：界面显示与用户交互（事件循环，异步非阻塞）", ha="center", va="top",
-            fontproperties=fp_bold, fontsize=8.8, color="#000000", zorder=5)
-    box(ax, 32.2, 69.5, 44.6, 13.6, fc="#FFFFFF", ec="#666666")
+            fontproperties=fp_bold, fontsize=8.8, color="#1D4ED8", zorder=5)
+    box(ax, 32.2, 69.5, 44.6, 13.6, fc="#FFFFFF", ec="#93C5FD")
     text_block(ax, 32.2, 69.5, 44.6, 13.6, "DeviceManager（QTcpServer / QTcpSocket）",
                "按行拆包 · JSON 解析与字段校验 · seq 去重 · hello 注册绑定 · 设备在线状态\n"
                "命令下发与 ack 匹配 · 3s 应答超时 · 1s 看门狗（6.5s 离线判定） · 收发日志帧", body_size=7.7)
-    box(ax, 32.2, 42.2, 21.4, 24.4, fc="#FFFFFF", ec="#666666")
+    box(ax, 32.2, 42.2, 21.4, 24.4, fc="#FFFFFF", ec="#93C5FD")
     text_block(ax, 32.2, 42.2, 21.4, 24.4, "界面页面层（Qt Widgets）",
                "总览看板 · 房间监控\n阈值与策略 · 告警中心\n历史数据 · 通信日志\nQSS 浅色主题 · 布局管理器\n"
                "自绘仪表盘 / 开关 / 房间卡片\n状态徽章代理 · 浮层提示", body_size=7.6)
-    box(ax, 55.2, 42.2, 21.6, 24.4, fc="#FFFFFF", ec="#666666")
+    box(ax, 55.2, 42.2, 21.6, 24.4, fc="#FFFFFF", ec="#93C5FD")
     text_block(ax, 55.2, 42.2, 21.6, 24.4, "Model/View 与图表",
                "ThresholdModel / AlarmModel\nTelemetryModel / CommandsModel\nCommLogModel\n+ QSortFilterProxyModel 筛选\n"
                "Qt Charts 面积图 / 多房间折线图\nDataCache 曲线缓存", body_size=7.6)
 
     # 跨线程通道
-    arrow(ax, (39.5, 39.0), (39.5, 35.8), color="#111111", lw=1.8)
-    arrow(ax, (69.5, 35.8), (69.5, 39.0), color="#111111", lw=1.8)
+    arrow(ax, (39.5, 39.0), (39.5, 35.8), color="#7C3AED", lw=1.8)
+    arrow(ax, (69.5, 35.8), (69.5, 39.0), color="#7C3AED", lw=1.8)
     ax.text(54.5, 37.4, "Qt::QueuedConnection 队列信号槽（qRegisterMetaType 注册自定义类型）", ha="center", va="center",
-            fontproperties=fp_reg, fontsize=7.4, color="#000000",
-            bbox=dict(boxstyle="round,pad=0.25", fc="#FFFFFF", ec="#444444", lw=0.8))
+            fontproperties=fp_reg, fontsize=7.4, color="#6D28D9",
+            bbox=dict(boxstyle="round,pad=0.25", fc="#F5F3FF", ec="#C4B5FD", lw=0.7))
 
     # 工作线程区域
-    box(ax, 31.0, 9.2, 47.0, 26.4, fc="#F3F3F3", ec="#333333", lw=1.0, radius=1.2)
+    box(ax, 31.0, 9.2, 47.0, 26.4, fc="#FFFBEB", ec="#FCD34D", lw=1.0, radius=1.2)
     ax.text(54.5, 33.8, "工作线程 envguard-engine（QThread + Engine，独占 SQLite 连接）", ha="center", va="top",
-            fontproperties=fp_bold, fontsize=8.8, color="#000000", zorder=5)
-    box(ax, 32.2, 11.4, 21.2, 19.2, fc="#FFFFFF", ec="#555555")
+            fontproperties=fp_bold, fontsize=8.8, color="#B45309", zorder=5)
+    box(ax, 32.2, 11.4, 21.2, 19.2, fc="#FFFFFF", ec="#FCD34D")
     text_block(ax, 32.2, 11.4, 21.2, 19.2, "Engine（数据处理层）",
                "ingestTelemetry 遥测入库\nrecordCommandResult 指令记录\n告警增改 / 确认 / 恢复\n"
                "历史与告警查询 · 阈值保存\nCSV 导出（UTF-8 BOM）", body_size=7.6)
-    box(ax, 55.2, 11.4, 21.6, 19.2, fc="#FFFFFF", ec="#555555")
+    box(ax, 55.2, 11.4, 21.6, 19.2, fc="#FFFFFF", ec="#FCD34D")
     text_block(ax, 55.2, 11.4, 21.6, 19.2, "RuleEngine（纯逻辑，可单测）",
                "告警：阈值判定 + 回差防抖\n严重等级升级 / 降级 / 自动恢复\n自动策略：温度→风扇 2/3 档\n"
                "光照→补光 80%（只开不自动关）\n湿度→加湿器 · 冷却 2 秒", body_size=7.6)
 
     # ---------------- 数据与输出 ----------------
-    arrow(ax, (79.4, 74), (83.0, 74), color="#111111", lw=1.6, style="<|-|>")
-    ax.text(81.2, 76.2, "读写", ha="center", fontproperties=fp_reg, fontsize=7.2, color="#111111")
-    box(ax, 83.2, 10.5, 15.6, 82.5, fc="#F7F7F7", ec="#444444", lw=1.2, radius=1.4)
-    ax.text(91.0, 90.6, "数据与输出", ha="center", va="top", fontproperties=fp_bold, fontsize=10, color="#000000", zorder=5)
-    box(ax, 84.3, 61.0, 13.4, 25.5, fc="#FFFFFF", ec="#666666")
+    arrow(ax, (79.4, 74), (83.0, 74), color="#0F766E", lw=1.6, style="<|-|>")
+    ax.text(81.2, 76.2, "读写", ha="center", fontproperties=fp_reg, fontsize=7.2, color="#0F766E")
+    box(ax, 83.2, 10.5, 15.6, 82.5, fc="#F8FAFC", ec="#CBD5E1", lw=1.2, radius=1.4)
+    ax.text(91.0, 90.6, "数据与输出", ha="center", va="top", fontproperties=fp_bold, fontsize=10, color="#334155", zorder=5)
+    box(ax, 84.3, 61.0, 13.4, 25.5, fc="#FFFFFF", ec="#CBD5E1")
     text_block(ax, 84.3, 61.0, 13.4, 25.5, "SQLite（WAL）", "data/envmon.db\n\ndevices 设备\ntelemetry 遥测\nthresholds 阈值\nalarms 告警\ncommands 指令\nsettings 设置",
                body_size=7.4)
-    box(ax, 84.3, 36.5, 13.4, 21.5, fc="#FFFFFF", ec="#666666")
+    box(ax, 84.3, 36.5, 13.4, 21.5, fc="#FFFFFF", ec="#CBD5E1")
     text_block(ax, 84.3, 36.5, 13.4, 21.5, "运行日志", "logs/envmon.log\n\n文件消息处理器\n时间戳 + 级别\n5MB 轮转\n异常/命令/告警可追溯", body_size=7.4)
-    box(ax, 84.3, 12.6, 13.4, 21.0, fc="#FFFFFF", ec="#666666")
+    box(ax, 84.3, 12.6, 13.4, 21.0, fc="#FFFFFF", ec="#CBD5E1")
     text_block(ax, 84.3, 12.6, 13.4, 21.0, "CSV 导出", "UTF-8 BOM\n逗号/引号转义\n\n环境采样\n控制记录\n告警记录", body_size=7.4)
 
     # ---------------- 底部数据流说明 ----------------
@@ -221,7 +221,7 @@ def make_architecture():
             "→  ③ 遥测经队列信号送入 Engine：入库 + 告警评估 + 自动策略评估\n"
             "                 ④ 策略产生命令建议（commandRequested）→  ⑤ DeviceManager 下发 command 并启动 3s 超时定时器，设备执行后回 ack  →  "
             "⑥ Engine 记录指令结果、界面刷新仪表/曲线/卡片/反馈，告警与历史页可查")
-    ax.text(1.2, 5.0, flow, ha="left", va="center", fontproperties=fp_reg, fontsize=7.5, color="#111111", linespacing=1.55)
+    ax.text(1.2, 5.0, flow, ha="left", va="center", fontproperties=fp_reg, fontsize=7.5, color="#475569", linespacing=1.55)
 
     fig.savefig(OUT / "architecture.png", facecolor="white")
     plt.close(fig)
